@@ -166,12 +166,12 @@ Then run the Startup GUI rows in order:
 
 | Step | Process | Command run by `startup_gui.py` | Why it is needed |
 |------|---------|----------------------------------|------------------|
-| Step 1 | UR Driver | `ros2 launch ur_robot_driver ur_control.launch.py ur_type:=ur3e robot_ip:=<ip> launch_rviz:=false` | Connects ROS 2 to the physical/sim UR3e and starts `/joint_states`. |
+| Step 1 | UR Driver | `ros2 launch ur_robot_driver ur_control.launch.py ur_type:=ur3e robot_ip:=ROBOT_IP launch_rviz:=false` | Connects ROS 2 to the physical/sim UR3e and starts `/joint_states`. |
 | Step 2 | Fix Controller | `ros2 service call /controller_manager/switch_controller ...` | Activates `scaled_joint_trajectory_controller`, which the Main GUI uses for motion. |
 | Step 3 | MoveIt | `ros2 launch ur_moveit_config ur_moveit.launch.py ...` | Starts planning and RViz using the FruitNinja URDF/workcell. |
 | Step 4 | Planning Scene | `ros2 run fruitninja planning_scene` | Publishes the table/workcell collision objects. |
-| Step 5 | Main GUI | `ros2 run fruitninja real_gui_points --robot-ip <ip>` | Opens the operator GUI, owns the camera feed, detects fruit, and publishes the camera/safety topics. |
-| Step 6 | Safety Node | `ros2 run fruitninja safety_node --robot-ip <ip>` | Subscribes to the GUI camera/zone topics and publishes hand-detection safety status. |
+| Step 5 | Main GUI | `ros2 run fruitninja real_gui_points --robot-ip ROBOT_IP` | Opens the operator GUI, owns the camera feed, detects fruit, and publishes the camera/safety topics. |
+| Step 6 | Safety Node | `ros2 run fruitninja safety_node --robot-ip ROBOT_IP` | Subscribes to the GUI camera/zone topics and publishes hand-detection safety status. |
 
 After Step 5 opens:
 
