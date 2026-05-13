@@ -71,6 +71,12 @@ These topics are created by `CameraBridgeNode` inside `real_gui_points.py`.
 
 The GUI sends camera frames at JPEG quality `60` to reduce bandwidth. The locked grid zone is published immediately when the fourth grid point is clicked, and is refreshed while the grid remains active so the safety node does not keep using stale coordinates.
 
+### Camera compression
+
+The Main GUI publishes the camera stream as `sensor_msgs/msg/CompressedImage`, not as a raw `Image`. In `CameraBridgeNode.publish_frame()`, the current OpenCV BGR frame is converted to JPEG bytes with `cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 60])`. The message is stamped, marked as `format = 'jpeg'`, filled with `buf.tobytes()`, and published on `/camera/image_raw/compressed`.
+
+`safety_node.py` subscribes to that compressed topic. In `SafetyNode._on_image()`, it converts `msg.data` back into a NumPy byte array with `np.frombuffer(...)`, then reconstructs the OpenCV frame using `cv2.imdecode(..., cv2.IMREAD_COLOR)`. This keeps the ROS topic lighter while still giving MediaPipe a normal BGR image to process.
+
 ### Topics pulled by the safety node
 
 The standalone safety node (`fruitninja/safety_node.py`) subscribes to the GUI-published camera and zone topics:
