@@ -144,6 +144,95 @@ Expected result:
 
 ---
 
+## Running and Full Assembly Workflow
+
+The camera subsystem is normally run as part of the full FruitNinja stack from `startup_gui.py`. The Startup GUI assembles the robot, planner, camera GUI, and safety node in the correct order.
+
+### Recommended full-system startup
+
+From a sourced ROS 2 workspace:
+
+```bash
+cd ~/ros2_ws
+colcon build --packages-select fruitninja --symlink-install
+source /opt/ros/humble/setup.bash
+source ~/ros2_ws/install/setup.bash
+ros2 run fruitninja startup_gui
+```
+
+If you are using URSim instead of the physical UR3e, press **Switch to Sim** in the Startup GUI first. This adds Step 0 for the simulator and locks the robot IP to `192.168.56.101`.
+
+Then run the Startup GUI rows in order:
+
+| Step | Process | Command run by `startup_gui.py` | Why it is needed |
+|------|---------|----------------------------------|------------------|
+| Step 1 | UR Driver | `ros2 launch ur_robot_driver ur_control.launch.py ur_type:=ur3e robot_ip:=<ip> launch_rviz:=false` | Connects ROS 2 to the physical/sim UR3e and starts `/joint_states`. |
+| Step 2 | Fix Controller | `ros2 service call /controller_manager/switch_controller ...` | Activates `scaled_joint_trajectory_controller`, which the Main GUI uses for motion. |
+| Step 3 | MoveIt | `ros2 launch ur_moveit_config ur_moveit.launch.py ...` | Starts planning and RViz using the FruitNinja URDF/workcell. |
+| Step 4 | Planning Scene | `ros2 run fruitninja planning_scene` | Publishes the table/workcell collision objects. |
+| Step 5 | Main GUI | `ros2 run fruitninja real_gui_points --robot-ip <ip>` | Opens the operator GUI, owns the camera feed, detects fruit, and publishes the camera/safety topics. |
+| Step 6 | Safety Node | `ros2 run fruitninja safety_node --robot-ip <ip>` | Subscribes to the GUI camera/zone topics and publishes hand-detection safety status. |
+
+After Step 5 opens:
+
+1. Select the camera source from the dropdown.
+2. Press **Start Camera**.
+3. Press **Define Grid**.
+4. Click the four cutting-board corners on the camera view.
+5. Confirm that the grid is locked and the safety banner changes to active.
+6. Press **Cut Detected Fruit** once red fruit is detected in the grid.
+
+### Camera and safety only
+
+For testing the RealSense/GUI/safety path without running the full robot stack, use two terminals:
+
+Terminal 1:
+
+```bash
+source /opt/ros/humble/setup.bash
+source ~/ros2_ws/install/setup.bash
+ros2 run fruitninja real_gui_points --robot-ip 192.168.0.194
+```
+
+Terminal 2:
+
+```bash
+source /opt/ros/humble/setup.bash
+source ~/ros2_ws/install/setup.bash
+ros2 run fruitninja safety_node --robot-ip 192.168.0.194
+```
+
+The camera panel, grid overlay, fruit detection, and ROS topic publishing will still work. Robot motion will only work if the UR driver, controller, and MoveIt stack are also running.
+
+### How the assembled camera path works
+
+```text
+RealSense / USB camera
+  -> CameraWorker captures raw BGR frames
+  -> MainWindow displays the annotated frame in the GUI
+  -> MainWindow detects fruit inside the locked 14 x 4 grid
+  -> CameraBridgeNode publishes camera frames and the locked zone
+  -> safety_node subscribes and runs MediaPipe Hands
+  -> safety_node publishes /safety/hand_detected
+  -> MainWindow receives safety status and pauses/resumes motion
+```
+
+### Where publishing happens in code
+
+| Code location | Topic | Message type | What is being published |
+|---------------|-------|--------------|-------------------------|
+| `CameraBridgeNode.__init__()` in `fruitninja/real_gui_points.py` | `/camera/image_raw/compressed` | `sensor_msgs/msg/CompressedImage` | Creates the camera-frame publisher. |
+| `CameraBridgeNode.publish_frame()` in `fruitninja/real_gui_points.py` | `/camera/image_raw/compressed` | `sensor_msgs/msg/CompressedImage` | JPEG-compressed GUI camera frame. |
+| `CameraBridgeNode.__init__()` in `fruitninja/real_gui_points.py` | `/safety/zone` | `std_msgs/msg/Float32MultiArray` | Creates the grid-zone publisher. |
+| `CameraBridgeNode.publish_zone()` in `fruitninja/real_gui_points.py` | `/safety/zone` | `std_msgs/msg/Float32MultiArray` | Locked four-corner grid polygon in image pixel coordinates. |
+| `CameraBridgeNode.clear_zone()` in `fruitninja/real_gui_points.py` | `/safety/zone` | `std_msgs/msg/Float32MultiArray` | Empty array `[]` to tell `safety_node` the grid is no longer valid. |
+| `SafetyNode.__init__()` in `fruitninja/safety_node.py` | `/safety/hand_detected` | `std_msgs/msg/Bool` | Creates the hand-detection publisher. |
+| `SafetyNode._on_image()` / `SafetyNode._clear_zone()` in `fruitninja/safety_node.py` | `/safety/hand_detected` | `std_msgs/msg/Bool` | Publishes `true` when a hand is inside the zone and `false` when clear. |
+
+The key point is that the Main GUI is the camera publisher. The RealSense itself does not directly publish ROS images in this project; `real_gui_points.py` captures the camera frame first, then republishes the frame and grid zone for `safety_node`.
+
+---
+
 ## Camera Sources
 
 The GUI supports four camera sources selectable from a dropdown:
