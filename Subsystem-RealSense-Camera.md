@@ -76,14 +76,15 @@ Because red wraps around the HSV hue wheel, two ranges are combined:
 
 | Channel | Range 1 | Range 2 |
 |---------|---------|---------|
-| Hue (H) | 0 - 10 | 170 - 180 |
-| Saturation (S) | >= 100 | >= 100 |
-| Value (V) | >= 80 | >= 80 |
+| Hue (H) | 0 – 8 | 172 – 180 |
+| Saturation (S) | 170 – 255 | 170 – 255 |
+| Value (V) | 90 – 255 | 90 – 255 |
+
+The high saturation floor (≥ 170) is intentional — it rejects skin, wood, and walls, which cluster around S 30–130 in HSV. Only deeply saturated reds (ripe fruit) pass the gate.
 
 ```python
-# Pseudocode for the combined mask
-mask1 = cv2.inRange(hsv, (0,   100, 80), (10,  255, 255))
-mask2 = cv2.inRange(hsv, (170, 100, 80), (180, 255, 255))
+mask1 = cv2.inRange(hsv, (0,   170, 90), (8,   255, 255))
+mask2 = cv2.inRange(hsv, (172, 170, 90), (180, 255, 255))
 mask  = cv2.bitwise_or(mask1, mask2)
 ```
 
@@ -134,9 +135,9 @@ EOF
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| HSV lower red (range 1) | `(0, 100, 80)` | Lower bound for first red hue range |
-| HSV upper red (range 1) | `(10, 255, 255)` | Upper bound for first red hue range |
-| HSV lower red (range 2) | `(170, 100, 80)` | Lower bound for second red hue range |
+| HSV lower red (range 1) | `(0, 170, 90)` | Lower bound for first red hue range |
+| HSV upper red (range 1) | `(8, 255, 255)` | Upper bound for first red hue range |
+| HSV lower red (range 2) | `(172, 170, 90)` | Lower bound for second red hue range |
 | HSV upper red (range 2) | `(180, 255, 255)` | Upper bound for second red hue range |
 | Grid columns | 14 | Number of columns (A-N) |
 | Grid rows | 4 | Number of rows (1-4) |

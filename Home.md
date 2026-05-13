@@ -42,35 +42,56 @@ An operator selects grid cells on a cutting board via a GUI, and the robot moves
            │ launches (via QProcess)
            ▼
 ┌──────────────────────┐    ┌──────────────────────────────────┐
-│   ur_robot_driver    │    │      ur_moveit_config            │
-│   (Step 1)           │    │      (Step 2)                    │
+│   ur_robot_driver    │    │  switch_controller (one-shot)    │
+│   (Step 1)           │    │  (Step 2 — Fix Controller)       │
 │                      │    │                                  │
-│  Connects to UR3e    │    │  MoveIt motion planner + RViz    │
-│  via RTDE protocol   │    │  ur_moveit.launch.py             │
-│  Publishes:          │    │  Provides:                       │
-│  /joint_states       │    │  /move_action (action server)    │
+│  Connects to UR3e    │    │  Activates                       │
+│  via RTDE protocol   │    │  scaled_joint_trajectory_        │
+│  Publishes:          │    │  controller                      │
+│  /joint_states       │    │                                  │
 └──────────────────────┘    └──────────────────────────────────┘
            │                           │
            │    ┌──────────────────────┘
            ▼    ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                   real_gui_points.py                         │
-│               Main Operator GUI (Step 4)                     │
-│                                                             │
-│  JointStateNode  → subscribes /joint_states                  │
-│  MoverNode       → sends timed joint trajectories            │
-│  CameraWorker    → captures frames (webcam / RealSense)      │
-│  MainWindow      → PyQt5 UI, grid selection, cut control     │
+│              ur_moveit_config (Step 3 — MoveIt)              │
+│  MoveIt motion planner + RViz  (ur_moveit.launch.py)         │
 └─────────────────────────────────────────────────────────────┘
            │
            ▼
+┌──────────────────────┐
+│  planning_scene.py   │
+│  (Step 4)            │
+│  Publishes workcell  │
+│  collision objects   │
+│  to MoveIt           │
+└──────────────────────┘
+           │
+           ▼
+┌─────────────────────────────────────────────────────────────┐
+│                   real_gui_points.py                         │
+│               Main Operator GUI (Step 5)                     │
+│                                                             │
+│  JointStateNode    → subscribes /joint_states                │
+│  MoverNode         → sends timed joint trajectories          │
+│  CameraBridgeNode  → publishes /camera/image_raw/compressed  │
+│                      and /safety/zone; subscribes            │
+│                      /safety/hand_detected                   │
+│  CameraWorker      → captures frames (webcam / RealSense)    │
+│  MainWindow        → PyQt5 UI, grid selection, cut control   │
+└─────────────────────────────────────────────────────────────┘
+           │                           │
+           │ (publishes topics)        │ (imports)
+           ▼                           ▼
 ┌──────────────────────┐    ┌──────────────────────────────────┐
-│  planning_scene.py   │    │  grid_mover.py                   │
-│  (Step 3)            │    │  (imported by real_gui_points)   │
+│  safety_node.py      │    │  grid_mover.py                   │
+│  (Step 6)            │    │  (imported by real_gui_points)   │
 │                      │    │                                  │
-│  Publishes workcell  │    │  Fixed grid: cell name (A1-N4)   │
-│  collision objects   │    │  → tool pose + joint angles      │
-│  to MoveIt           │    │                                  │
+│  Subscribes camera   │    │  Fixed grid: cell name (A1-N4)   │
+│  + zone topics       │    │  → tool pose + joint angles      │
+│  MediaPipe hand det. │    │  + fractional UV interpolation   │
+│  Dashboard pause/    │    │                                  │
+│  resume on TCP 29999 │    │                                  │
 └──────────────────────┘    └──────────────────────────────────┘
 ```
 
@@ -95,6 +116,7 @@ An operator selects grid cells on a cutting board via a GUI, and the robot moves
 | `real_gui_points.py` | Main operator GUI — grid selection, camera feed, cut execution |
 | `planning_scene.py` | Publishes workcell collision objects (trolley, walls) to MoveIt |
 | `grid_mover.py` | Maps cell names (A1-N4) to calibrated tool positions and joint angles |
+| `safety_node.py` | Standalone hand-detection safety interlock — subscribes to camera + zone topics, pauses robot via Dashboard TCP |
 | `colour_detection.py` | OpenCV HSV colour detection + blue-marker grid overlay (standalone) |
 | `movement.py` | Low-level MoveIt motion helpers used by older GUI scripts |
 | `gui.py` | Legacy simulation GUI |

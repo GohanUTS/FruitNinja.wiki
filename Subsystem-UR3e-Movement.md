@@ -88,13 +88,13 @@ Each entry specifies:
 | Robot IP | `192.168.0.194` | Startup GUI IP field | UR3e controller IP address |
 | Approach offset | `11°` (shoulder lift) | `grid_mover.py` | Height above grid pose for approach/recover |
 | Trajectory timing | Per-waypoint duration | `MoverNode` | Time allocated to each motion phase |
-| Controller name | `scaled_joint_trajectory_controller` | Step 5 service call | Active joint trajectory controller |
+| Controller name | `scaled_joint_trajectory_controller` | Step 2 service call | Active joint trajectory controller |
 
 ---
 
 ## Running the Movement Subsystem Independently
 
-You can test the movement subsystem without the camera or full GUI by launching only the robot driver, MoveIt, planning scene, and main GUI (Steps 1-4 from the Startup GUI), then manually clicking cells in the grid.
+You can test the movement subsystem without the camera or full GUI by running Steps 1–5 from the Startup GUI (driver → Fix Controller → MoveIt → Planning Scene → Main GUI), then manually clicking cells in the grid.
 
 To verify joint state feedback only:
 
@@ -127,5 +127,5 @@ ros2 control list_controllers
 - Joint poses are **pre-calibrated** for the specific workcell setup. If the cutting board or robot base is moved, recalibration is required by updating the lookup table in `grid_mover.py`.
 - Motion is in **joint space only**. Cartesian path planning is not used, so the tool follows the shortest joint-space path between waypoints rather than a straight Cartesian line.
 - The approach offset is a fixed scalar on the shoulder lift joint. For cells near the edges of the grid, this may result in a slightly different vertical clearance.
-- The system assumes the `scaled_joint_trajectory_controller` is activated via the Step 5 service call. If the controller is not switched, trajectory commands will be silently ignored.
+- The system assumes the `scaled_joint_trajectory_controller` is activated via the Step 2 service call. If the controller is not switched, trajectory commands will be silently ignored.
 - No force/torque sensing. The robot has no feedback on whether the cut was successful.

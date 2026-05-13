@@ -40,10 +40,11 @@ Start each step **in order**, waiting for the current step to be ready before pr
 | Step | Internal Command | Ready When |
 |------|-----------------|------------|
 | Step 1 — UR Driver | `ros2 launch ur_robot_driver ur_control.launch.py ur_type:=ur3e robot_ip:=192.168.0.194 launch_rviz:=false` | Log shows `"Robot connected to reverse interface. Ready to receive control commands."` |
-| Step 2 — MoveIt | `ros2 launch ur_moveit_config ur_moveit.launch.py ur_type:=ur3e description_package:=fruitninja description_file:=ur3e_workcell.urdf.xacro launch_servo:=false launch_rviz:=true` | RViz opens and robot model appears |
-| Step 3 — Planning Scene | `ros2 run fruitninja planning_scene` | Runs immediately and publishes once |
-| Step 4 — Main GUI | `ros2 run fruitninja real_gui_points` | GUI window opens |
-| Step 5 — Fix Controller | `ros2 service call /controller_manager/switch_controller ...` | One-shot; completes automatically. Run after Step 1 is fully connected. |
+| Step 2 — Fix Controller | `ros2 service call /controller_manager/switch_controller controller_manager_msgs/srv/SwitchController "{activate_controllers: ['scaled_joint_trajectory_controller'], deactivate_controllers: ['joint_trajectory_controller'], strictness: 1, activate_asap: true, timeout: {sec: 5, nanosec: 0}}"` | One-shot; completes automatically. Run after Step 1 is fully connected. |
+| Step 3 — MoveIt | `ros2 launch ur_moveit_config ur_moveit.launch.py ur_type:=ur3e description_package:=fruitninja description_file:=ur3e_workcell.urdf.xacro launch_servo:=false launch_rviz:=true` | RViz opens and robot model appears |
+| Step 4 — Planning Scene | `ros2 run fruitninja planning_scene` | Runs and publishes collision objects |
+| Step 5 — Main GUI | `ros2 run fruitninja real_gui_points --robot-ip 192.168.0.194` | GUI window opens |
+| Step 6 — Safety Node | `ros2 run fruitninja safety_node --robot-ip 192.168.0.194` | Logs `"Safety node ready — waiting for zone definition and camera frames"`. Interlock activates after grid is locked in the GUI. |
 
 > **Tip:** The robot IP defaults to `192.168.0.194`. To change it, edit the IP field in the Startup GUI and press **Apply** before starting Step 1.
 
@@ -70,12 +71,22 @@ If you prefer to run each component in a separate terminal:
 
 **Terminal 1 — UR Driver**
 ```bash
-source /opt/ros/humble/setup.bash
+source /opt/ros/humble/setup.bash && source ~/ros2_ws/install/setup.bash
 ros2 launch ur_robot_driver ur_control.launch.py \
   ur_type:=ur3e robot_ip:=192.168.0.194 launch_rviz:=false
 ```
 
-**Terminal 2 — MoveIt + RViz**
+**Terminal 2 — Fix Controller** (run once after Terminal 1 shows "Ready to receive control commands")
+```bash
+source /opt/ros/humble/setup.bash && source ~/ros2_ws/install/setup.bash
+ros2 service call /controller_manager/switch_controller \
+  controller_manager_msgs/srv/SwitchController \
+  "{activate_controllers: ['scaled_joint_trajectory_controller'], \
+    deactivate_controllers: ['joint_trajectory_controller'], \
+    strictness: 1, activate_asap: true, timeout: {sec: 5, nanosec: 0}}"
+```
+
+**Terminal 3 — MoveIt + RViz**
 ```bash
 source /opt/ros/humble/setup.bash && source ~/ros2_ws/install/setup.bash
 ros2 launch ur_moveit_config ur_moveit.launch.py \
@@ -86,22 +97,22 @@ ros2 launch ur_moveit_config ur_moveit.launch.py \
   launch_rviz:=true
 ```
 
-**Terminal 3 — Planning Scene**
+**Terminal 4 — Planning Scene**
 ```bash
+source /opt/ros/humble/setup.bash && source ~/ros2_ws/install/setup.bash
 ros2 run fruitninja planning_scene
 ```
 
-**Terminal 4 — Main GUI**
+**Terminal 5 — Main GUI**
 ```bash
-ros2 run fruitninja real_gui_points
+source /opt/ros/humble/setup.bash && source ~/ros2_ws/install/setup.bash
+ros2 run fruitninja real_gui_points --robot-ip 192.168.0.194
 ```
 
-**Terminal 5 — Fix Controller** (after Terminal 1 is ready)
+**Terminal 6 — Safety Node** (start after Main GUI; interlock activates once grid is locked)
 ```bash
-ros2 service call /controller_manager/switch_controller \
-  controller_manager_msgs/srv/SwitchController \
-  "{activate_controllers: ['scaled_joint_trajectory_controller'], \
-    deactivate_controllers: ['joint_trajectory_controller'], strictness: 2}"
+source /opt/ros/humble/setup.bash && source ~/ros2_ws/install/setup.bash
+ros2 run fruitninja safety_node --robot-ip 192.168.0.194
 ```
 
 ---
@@ -122,6 +133,6 @@ Once all steps are running:
 
 At any time, press the red **E-STOP** button in the GUI, or press **Spacebar**.
 
-This sets a cancel flag on the `MoverNode`. The robot finishes its current waypoint and then stops. No further cells in the queue are executed.
+This cancels the active trajectory goal on `MoverNode`, sends a `stop` command to the UR Dashboard Server, and blocks any new movement for 2 seconds (cooldown). The status bar shows "⚠ EMERGENCY STOP — wait 2 s before moving".
 
-To resume after an E-STOP, clear the queue and re-select the desired cells before pressing **Execute Cut** again.
+To resume after an E-STOP, wait for the cooldown, then press **Reset (Home)** to return to the safe home position before re-selecting cells and pressing **Move to Selected**.

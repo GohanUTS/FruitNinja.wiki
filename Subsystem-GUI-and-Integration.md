@@ -70,9 +70,10 @@ The primary interface for the operator. Displays the 14 x 4 cutting grid, the li
 | Class | Type | Role |
 |-------|------|------|
 | `JointStateNode` | ROS 2 node (thread) | Subscribes to `/joint_states` and updates the joint angle display |
-| `MoverNode` | ROS 2 node (thread) | Sends timed joint trajectories to `/scaled_joint_trajectory_controller/follow_joint_trajectory` |
-| `CameraWorker` | QThread | Captures camera frames, runs colour detection, emits annotated frames to the GUI |
-| `MainWindow` | QMainWindow | Renders the grid, camera panel, and all operator controls |
+| `MoverNode` | ROS 2 node (thread) | Sends timed joint trajectories to `/scaled_joint_trajectory_controller/follow_joint_trajectory`; stores active goal handle for immediate cancellation |
+| `CameraBridgeNode` | ROS 2 node (thread) | Publishes `/camera/image_raw/compressed` and `/safety/zone`; subscribes to `/safety/hand_detected` from `safety_node` |
+| `CameraWorker` | Background thread | Captures frames from webcam/RealSense; emits raw BGR frames to the main thread |
+| `MainWindow` | QMainWindow | Renders the grid, camera panel, safety banner, and all operator controls; runs MediaPipe hand detection locally as a second safety layer |
 
 ### GUI Layout
 
@@ -80,15 +81,22 @@ The primary interface for the operator. Displays the 14 x 4 cutting grid, the li
 ┌─────────────────────────────────────────────────────────┐
 │  FruitNinja Operator Interface                          │
 ├──────────────────────────┬──────────────────────────────┤
+│                          │  [Start Camera ▼] [Source]   │
+│   14 x 4 Cutting Grid    │  [Define Grid] [Clear Grid]  │
+│   (clickable cells)      │  [Cut Detected Fruit]        │
 │                          │                              │
-│   14 x 4 Cutting Grid    │   Live Camera Feed           │
-│   (clickable cells)      │   (with grid overlay)        │
-│                          │                              │
+│  Joint States:           │   Live Camera Feed           │
+│  [pan][lift][elbow]      │   (with grid overlay)        │
+│  [w1] [w2]  [w3]         │                              │
+│                          │  Detection info panel        │
 ├──────────────────────────┴──────────────────────────────┤
-│  Joint States: [pan] [lift] [elbow] [w1] [w2] [w3]      │
+│  [▶ Move to Selected] [⬡ Trace Grid] [✕ Clear]          │
+│  [⚠ E-STOP (SPACE)]   [↺ Reset (Home)]                  │
 ├─────────────────────────────────────────────────────────┤
-│  [Start Camera] [Define Grid] [Cut Detected Fruit]      │
-│  [Execute Cut]  [Clear Queue]  [E-STOP]                 │
+│  🛡 Safety banner (standby / active / HAND IN ZONE)     │
+├─────────────────────────────────────────────────────────┤
+│  Status bar                                             │
+│  Log output                                             │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -96,18 +104,18 @@ The primary interface for the operator. Displays the 14 x 4 cutting grid, the li
 
 **Manual (Operator-Guided) Mode:**
 1. Click individual grid cells on the 14 x 4 grid to queue them (cells highlight when selected).
-2. Press **Execute Cut** to begin the cut sequence. The robot visits each queued cell in order.
+2. Press **▶ Move to Selected** to begin the cut sequence. The robot visits each queued cell left-to-right.
 
 **Autonomous (Camera-Driven) Mode:**
-1. Press **Start Camera** and select a source.
-2. Press **Define Grid** and click four corners on the camera image.
-3. Position fruit on the cutting board. Detected red fruit appears highlighted on the camera feed.
-4. Press **Cut Detected Fruit** to send all detected cells to the cut queue and execute immediately.
+1. Press **▶ Start Camera** and select a source.
+2. Press **✛ Define Grid** and click four corners on the camera image.
+3. Position fruit on the cutting board. Detected red fruit appears annotated on the camera feed.
+4. Press **✂ Cut Detected Fruit** to execute cuts at all detected fruit centroids (first cut + 90° cross-cut per fruit).
 
 **Emergency Stop:**
-- Press the **E-STOP** button in the GUI, or press **Spacebar** at any time.
-- The robot completes its current waypoint and then stops.
-- No further queued cells are executed until the queue is cleared and execution is restarted.
+- Press the red **⚠ E-STOP** button in the GUI, or press **Spacebar** at any time.
+- The active trajectory goal is cancelled immediately via `cancel_goal_async()`, a `stop` command is sent to the UR Dashboard Server, and new movement is blocked for a 2-second cooldown.
+- After the cooldown, press **↺ Reset (Home)** to return to the safe upright pose before resuming.
 
 ---
 
@@ -119,17 +127,20 @@ The GUI subsystem coordinates the following interfaces:
 |-----------|---------|---------|
 | `/joint_states` (subscribe) | `JointStateNode` | Display live joint angles |
 | `/scaled_joint_trajectory_controller/follow_joint_trajectory` (action client) | `MoverNode` | Send cut trajectories |
-| `/controller_manager/switch_controller` (service, Step 5) | Startup GUI | Activate scaled controller |
+| `/camera/image_raw/compressed` (publish) | `CameraBridgeNode` | Forward camera frames to `safety_node` |
+| `/safety/zone` (publish) | `CameraBridgeNode` | Publish locked grid polygon `[x0,y0,x1,y1,x2,y2,x3,y3]` to `safety_node` |
+| `/safety/hand_detected` (subscribe) | `CameraBridgeNode` | Receive hand-in-zone events from `safety_node` |
+| `/controller_manager/switch_controller` (service, Step 2) | Startup GUI | Activate scaled controller |
 | `/planning_scene` (published by `planning_scene.py`) | MoveIt | Collision avoidance in RViz |
 
 ---
 
 ## Running the GUI Independently
 
-The Main Operator GUI can be started independently (outside the Startup GUI) once Steps 1-3 are running:
+The Main Operator GUI can be started independently (outside the Startup GUI) once Steps 1–4 are running:
 
 ```bash
-ros2 run fruitninja real_gui_points
+ros2 run fruitninja real_gui_points --robot-ip 192.168.0.194
 ```
 
 The Startup GUI can also be run without a robot to inspect the log output of each step:
