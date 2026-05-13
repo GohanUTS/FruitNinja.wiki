@@ -37,6 +37,113 @@ The camera subsystem captures a live video feed from an Intel RealSense D435i (o
 
 ---
 
+## ROS Topic Flow and Main GUI Connection
+
+The RealSense camera feed is not opened by a standalone ROS camera driver. The **Main Operator GUI** (`fruitninja/real_gui_points.py`) owns the selected camera source, reads frames, displays them, and then bridges the safety-relevant data onto ROS topics.
+
+### Where the camera frames come from
+
+| Stage | Code location | What happens |
+|-------|---------------|--------------|
+| Camera selection | `MainWindow._toggle_camera()` | The operator presses **Start Camera** and the GUI reads the selected dropdown value. |
+| Frame capture | `CameraWorker.start()` -> `CameraWorker._run()` | A background thread starts so frame capture does not freeze the PyQt GUI. |
+| RealSense source | `CameraWorker._run_realsense()` | Opens `pyrealsense2`, starts the colour stream at `640 x 480 @ 30 FPS`, and emits each colour frame. |
+| USB camera sources | `CameraWorker._run_v4l2()` | Opens OpenCV `VideoCapture` using `/dev/video0`, `/dev/video2`, or `/dev/video3` depending on the source. |
+| GUI update | `MainWindow._update_camera_frame()` | Receives the raw BGR frame, runs grid/fruit/safety checks, draws overlays, and updates the camera panel. |
+
+Internally, frames move through PyQt signals first:
+
+```text
+CameraWorker.frame_ready
+  -> MainWindow._cam_sig
+  -> MainWindow._update_camera_frame(frame)
+  -> QImage/QPixmap on the camera label
+```
+
+### Topics published by the Main GUI
+
+These topics are created by `CameraBridgeNode` inside `real_gui_points.py`.
+
+| Topic | Type | Published by | Pulled by | Purpose |
+|-------|------|--------------|-----------|---------|
+| `/camera/image_raw/compressed` | `sensor_msgs/msg/CompressedImage` | Main GUI `CameraBridgeNode.publish_frame()` | `safety_node.py` | JPEG-compressed copy of the current GUI camera frame for out-of-process hand detection. |
+| `/safety/zone` | `std_msgs/msg/Float32MultiArray` | Main GUI `CameraBridgeNode.publish_zone()` / `clear_zone()` | `safety_node.py` | Cutting-zone polygon from the four locked grid corners. Data order is `[TL.x, TL.y, TR.x, TR.y, BR.x, BR.y, BL.x, BL.y]`. An empty array clears the zone. |
+
+The GUI sends camera frames at JPEG quality `60` to reduce bandwidth. The locked grid zone is published immediately when the fourth grid point is clicked, and is refreshed while the grid remains active so the safety node does not keep using stale coordinates.
+
+### Topics pulled by the safety node
+
+The standalone safety node (`fruitninja/safety_node.py`) subscribes to the GUI-published camera and zone topics:
+
+| Topic | Type | Callback | What the safety node does |
+|-------|------|----------|---------------------------|
+| `/camera/image_raw/compressed` | `sensor_msgs/msg/CompressedImage` | `SafetyNode._on_image()` | Decodes the JPEG frame with OpenCV and runs MediaPipe Hands. |
+| `/safety/zone` | `std_msgs/msg/Float32MultiArray` | `SafetyNode._on_zone()` | Stores the latest 4-corner cutting-zone polygon. If the array is empty, the zone is cleared. |
+
+The safety node only treats a hand as dangerous when the hand is inside the current cutting-zone polygon. If the GUI stops publishing a fresh zone for longer than `zone_timeout_s`, the safety node clears its local zone and waits for another locked grid update.
+
+### How the safety result reconnects to the Main GUI
+
+The safety node publishes its final hand-in-zone state back to the Main GUI:
+
+| Topic | Type | Published by | Pulled by | Purpose |
+|-------|------|--------------|-----------|---------|
+| `/safety/hand_detected` | `std_msgs/msg/Bool` | `safety_node.py` | Main GUI `CameraBridgeNode` | `true` means a hand is inside the cutting zone; `false` means the zone is clear again. |
+
+The callback path back into the GUI is:
+
+```text
+safety_node publishes /safety/hand_detected
+  -> CameraBridgeNode subscription in real_gui_points.py
+  -> MainWindow._on_safety_node_detection(msg)
+  -> Qt signal MainWindow._safety_sig
+  -> MainWindow._handle_safety_node_detection(hand_detected)
+  -> MainWindow._on_hand_detected(source='safety node')
+```
+
+When `hand_detected == true`, the Main GUI:
+
+1. Cancels the active `MoverNode` trajectory.
+2. Sends `pause` to the UR Dashboard Server if connected.
+3. Sets `_safety_paused = True` so new motion commands are blocked.
+4. Updates the safety banner in the Main GUI to show that the robot is paused.
+5. Logs `SAFETY INTERLOCK: hand detected by safety node`.
+
+When the safety node sends `false`, the Main GUI waits for the configured clear-frame count before calling `_on_zone_clear()`. That clears the pause flag, resumes the UR Dashboard with `play`, and resumes an interrupted cut sequence if one was saved.
+
+### Local GUI safety path
+
+The Main GUI also runs MediaPipe locally on the displayed camera feed. This local path does not need ROS topics:
+
+```text
+MainWindow._update_camera_frame(frame)
+  -> MainWindow._check_hand_in_zone(frame)
+  -> MainWindow._on_hand_detected(source='local camera')
+```
+
+This means the operator gets immediate visual feedback in the camera panel, while `safety_node` provides a redundant ROS-based backup path using the same camera stream and grid polygon.
+
+### Quick topic checks
+
+Use these commands after the Main GUI camera is running:
+
+```bash
+ros2 topic list | grep -E 'camera|safety'
+ros2 topic info /camera/image_raw/compressed
+ros2 topic info /safety/zone
+ros2 topic info /safety/hand_detected
+ros2 topic echo /safety/zone --once
+ros2 topic echo /safety/hand_detected
+```
+
+Expected result:
+
+- `/camera/image_raw/compressed` has the Main GUI as publisher and `safety_node` as subscriber.
+- `/safety/zone` has the Main GUI as publisher and `safety_node` as subscriber.
+- `/safety/hand_detected` has `safety_node` as publisher and the Main GUI as subscriber.
+
+---
+
 ## Camera Sources
 
 The GUI supports four camera sources selectable from a dropdown:
