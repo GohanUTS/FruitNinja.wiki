@@ -1,5 +1,25 @@
 # Running the System
 
+## Update — 13 May 2026
+
+Added from today's `948d5b0` update:
+
+- Current Startup GUI order is:
+  `Step 1 — UR Driver`, `Step 2 — Fix Controller`, `Step 3 — MoveIt`, `Step 4 — Planning Scene`, `Step 5 — Main GUI`, `Step 6 — Safety Node`.
+- Run `Step 2 — Fix Controller` after the UR driver is fully connected. The GUI movement code now expects `/scaled_joint_trajectory_controller/follow_joint_trajectory` to be available before sending cuts.
+- Start `Step 6 — Safety Node` after the Main GUI. The safety interlock becomes active only after the operator locks the 4-point camera grid.
+- The Main GUI republishes the safety zone while the grid is locked and clears the zone when the grid is cleared or redefined. `safety_node` expires stale zones after `1.0 s`.
+- E-STOP and hand detection now cancel active trajectory goals, block new movement, and use the UR Dashboard for pause/stop behaviour.
+
+Manual safety-node launch:
+
+```bash
+source /opt/ros/humble/setup.bash && source ~/ros2_ws/install/setup.bash
+ros2 run fruitninja safety_node --robot-ip 192.168.0.194
+```
+
+---
+
 This page describes how to start FruitNinja on the real robot or in the URSim simulator.
 
 ---

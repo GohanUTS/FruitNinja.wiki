@@ -1,5 +1,22 @@
 # Troubleshooting
 
+## Update — 13 May 2026
+
+Added from today's `948d5b0` update:
+
+- If motion fails with `No action server at /scaled_joint_trajectory_controller/follow_joint_trajectory`, run `Step 2 — Fix Controller` after `Step 1 — UR Driver` is fully connected, then try the move again.
+- If the safety interlock does nothing, confirm `Step 5 — Main GUI` and `Step 6 — Safety Node` are both running, then lock the camera grid. Check:
+  ```bash
+  ros2 topic echo /safety/zone --once
+  ros2 topic hz /camera/image_raw/compressed
+  ros2 topic echo /safety/hand_detected
+  ```
+- If the robot pauses repeatedly after the grid changes, clear and redefine the grid. The GUI now publishes an empty `/safety/zone` when the grid is cleared, and `safety_node` ignores stale zones after `1.0 s`.
+- If fruit detection sees skin or background red patches, use the current high-saturation HSV gates in `real_gui_points.py`: red ranges start at `S = 170`, with minimum area `400 px` and solidity `0.70`.
+- If Stop in the Startup GUI leaves child ROS processes running, make sure the updated launcher is being used. New steps run under `setsid` so process-group termination can stop launch children.
+
+---
+
 This page covers common problems and how to fix them.
 
 ---

@@ -1,5 +1,17 @@
 # Subsystem: GUI and Integration
 
+## Update — 13 May 2026
+
+Added from today's `948d5b0` update:
+
+- Startup GUI order changed so controller switching is `Step 2`, MoveIt is `Step 3`, Planning Scene is `Step 4`, Main GUI is `Step 5`, and Safety Node is `Step 6`.
+- Startup processes now launch in their own process groups via `setsid`, so Stop/Stop All can terminate ROS launch children instead of only stopping the wrapper shell.
+- The Main GUI now bridges safety topics: it publishes `/camera/image_raw/compressed`, publishes or clears `/safety/zone`, and listens to `/safety/hand_detected`.
+- When the safety interlock fires, the GUI cancels the active trajectory, pauses the UR Dashboard, blocks new motion, and can resume the interrupted sequence after the zone has been clear for two frames.
+- `Cut Detected Fruit` now uses the fruit centroid target and runs a two-pass cut: normal cut plus a wrist-rotated cross-cut.
+
+---
+
 ## Purpose
 
 The GUI and integration subsystem ties together the robot movement and camera subsystems into a cohesive operator interface. It consists of two PyQt5 applications: the **Startup GUI** (`startup_gui.py`), which manages the ROS 2 process lifecycle, and the **Main Operator GUI** (`real_gui_points.py`), which provides grid cell selection, camera display, and cut execution controls.

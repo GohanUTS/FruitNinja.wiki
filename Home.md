@@ -1,5 +1,16 @@
 # FruitNinja Technical Documentation
 
+## Update — 13 May 2026
+
+Added from today's `948d5b0` update:
+
+- Safety is now an active hand-detection interlock: the GUI publishes compressed camera frames and the locked grid zone to `safety_node`, which can cancel active trajectory goals and pause/resume the UR Dashboard.
+- Startup flow now includes `Step 2 — Fix Controller` before MoveIt and `Step 6 — Safety Node` after the Main GUI.
+- The Main GUI can cut detected fruit from camera centroids, uses stricter red HSV filtering inside the locked grid, and performs a second cross-cut by rotating wrist 3 by 90 degrees.
+- Movement now uses action goal cancellation, per-joint trajectory tolerances, and continuous grid interpolation helpers for detected fruit targets.
+
+---
+
 > **Autonomous and operator-guided fruit cutting system** using a Universal Robots UR3e arm, ROS 2 Humble, and MoveIt 2.
 
 An operator selects grid cells on a cutting board via a GUI, and the robot moves through fixed calibrated joint poses for each cell. A RealSense D435i camera feed with a manual grid overlay detects red fruit in real time and can drive the arm automatically.

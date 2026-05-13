@@ -1,5 +1,17 @@
 # Subsystem: UR3e Movement
 
+## Update — 13 May 2026
+
+Added from today's `948d5b0` update:
+
+- `MoverNode` now stores the active trajectory goal handle and calls `cancel_goal_async()` when E-STOP or the safety interlock fires.
+- The controller goal includes per-joint tolerances: path tolerance is `8 degrees`, goal tolerance is `2 degrees`, and overall goal-time tolerance is `5 s`. This prevents small real-hardware overshoot from failing otherwise good moves.
+- `grid_mover.py` now has `grid_uv_to_pose(u, v)` and `grid_uv_to_joints_deg(u, v)` so detected fruit centroids can target fractional grid positions instead of only whole cells.
+- Detected fruit cutting now performs a first cut, recovers, rotates wrist 3 by `90 degrees`, then performs a cross-cut and recovers again.
+- `movement.py` was simplified into a real-robot-safe MoveIt test sequence with conservative `0.1` velocity and acceleration scaling.
+
+---
+
 ## Purpose
 
 The movement subsystem is responsible for all physical motion of the UR3e robot arm. It maps grid cell names to calibrated joint-space poses and executes a three-phase cut trajectory (approach, cut, recover) for each cell in the queue.

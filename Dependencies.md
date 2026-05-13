@@ -1,5 +1,20 @@
 # Dependencies
 
+## Update — 13 May 2026
+
+Added from today's `948d5b0` update:
+
+- New required Python package for the safety interlock: `mediapipe`.
+- New ROS safety interfaces:
+  - `/camera/image_raw/compressed` — GUI publishes JPEG frames for the safety node.
+  - `/safety/zone` — GUI publishes the locked 4-corner cutting zone, or an empty message to clear it.
+  - `/safety/hand_detected` — safety node reports whether a hand is inside the active zone.
+  - `/scaled_joint_trajectory_controller/follow_joint_trajectory/_action/cancel_goal` — safety node cancels active trajectory goals.
+- The UR Dashboard Server on port `29999` is used for pause/resume/stop commands. Trajectory cancellation still works even if dashboard TCP is unavailable.
+- `OpenCV`, `NumPy`, `PyQt5`, and `MediaPipe` are now part of the normal operator workflow, not just optional camera tooling.
+
+---
+
 This page lists all hardware and software requirements needed to run FruitNinja.
 
 ---

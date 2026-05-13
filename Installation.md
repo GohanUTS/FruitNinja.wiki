@@ -1,5 +1,23 @@
 # Installation
 
+## Update — 13 May 2026
+
+Added from today's `948d5b0` update:
+
+- Install `mediapipe` as part of the Python setup because both `real_gui_points.py` and `safety_node.py` use MediaPipe Hands for the cutting-zone interlock.
+- After building, the recommended launcher now has `Step 2 — Fix Controller`, `Step 3 — MoveIt`, `Step 4 — Planning Scene`, `Step 5 — Main GUI`, and `Step 6 — Safety Node`.
+- The safety node talks to the UR Dashboard Server on port `29999`; make sure the laptop can reach the robot IP before relying on dashboard pause/resume.
+- Rebuild and source the workspace after pulling the update so the new `safety_node` launch entry and updated GUI executables are available.
+
+```bash
+cd ~/ros2_ws
+colcon build --packages-select fruitninja
+source install/setup.bash
+pip install mediapipe
+```
+
+---
+
 This page covers both hardware setup and software installation from scratch.
 
 ---
