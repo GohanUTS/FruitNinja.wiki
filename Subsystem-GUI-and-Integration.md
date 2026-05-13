@@ -7,6 +7,7 @@ Added from today's `948d5b0` update:
 - Startup GUI order changed so controller switching is `Step 2`, MoveIt is `Step 3`, Planning Scene is `Step 4`, Main GUI is `Step 5`, and Safety Node is `Step 6`.
 - Startup processes now launch in their own process groups via `setsid`, so Stop/Stop All can terminate ROS launch children instead of only stopping the wrapper shell.
 - The Main GUI now bridges safety topics: it publishes `/camera/image_raw/compressed`, publishes or clears `/safety/zone`, and listens to `/safety/hand_detected`.
+- Camera frames are published to `/camera/image_raw/compressed` from all camera sources as soon as the camera starts (no longer gated on the grid being defined), so `safety_node` warms up immediately and activates the moment the zone is published.
 - When the safety interlock fires, the GUI cancels the active trajectory, pauses the UR Dashboard, blocks new motion, and can resume the interrupted sequence after the zone has been clear for two frames.
 - `Cut Detected Fruit` now uses the fruit centroid target and runs a two-pass cut: normal cut plus a wrist-rotated cross-cut.
 

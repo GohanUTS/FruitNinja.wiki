@@ -7,7 +7,7 @@ Added from today's `948d5b0` update:
 - Fruit detection is now masked to the locked 4-corner grid, so faces, hands, walls, and anything outside the cutting board are ignored before contour detection.
 - Red HSV thresholds were tightened to high saturation (`S >= 170`) to reject skin-coloured false positives. Small or wispy blobs are filtered with `MIN_AREA_PX = 400` and `MIN_SOLIDITY = 0.70`.
 - Detected fruit now stores fractional grid coordinates (`grid_xy`), frame centroid, covered cells, contour area, and shape angle. The cut target can therefore use the fruit centroid, not just the origin cell.
-- The GUI publishes JPEG camera frames at quality `60` every second frame and republishes the locked safety zone every 15 frames for `safety_node`.
+- The GUI publishes JPEG camera frames at quality `60` every second frame to `safety_node` from **all camera sources** as soon as the camera starts — the safety node no longer waits for the grid to be defined before receiving frames. The locked zone is published immediately on grid lock and refreshed every 15 frames.
 - Hand detection now trips only when the palm centre is inside the grid or enough palm/hand landmarks are inside the zone, reducing fingertip-only false triggers.
 
 ---
