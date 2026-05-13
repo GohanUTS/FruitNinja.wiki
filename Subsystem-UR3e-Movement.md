@@ -1,131 +1,270 @@
-# Subsystem: UR3e Movement
+# UR3e Subsystem — real_gui_points.py
 
-## Update — 13 May 2026
-
-Added from today's `948d5b0` update:
-
-- `MoverNode` now stores the active trajectory goal handle and calls `cancel_goal_async()` when E-STOP or the safety interlock fires.
-- The controller goal includes per-joint tolerances: path tolerance is `8 degrees`, goal tolerance is `2 degrees`, and overall goal-time tolerance is `5 s`. This prevents small real-hardware overshoot from failing otherwise good moves.
-- `grid_mover.py` now has `grid_uv_to_pose(u, v)` and `grid_uv_to_joints_deg(u, v)` so detected fruit centroids can target fractional grid positions instead of only whole cells.
-- Detected fruit cutting now performs a first cut, recovers, rotates wrist 3 by `90 degrees`, then performs a cross-cut and recovers again.
-- `movement.py` was simplified into a real-robot-safe MoveIt test sequence with conservative `0.1` velocity and acceleration scaling.
+Operator guide for running the FruitNinja UR3e cutting cell using the main GUI.
 
 ---
 
-## Purpose
+## Prerequisites
 
-The movement subsystem is responsible for all physical motion of the UR3e robot arm. It maps grid cell names to calibrated joint-space poses and executes a three-phase cut trajectory (approach, cut, recover) for each cell in the queue.
-
----
-
-## Key Files
-
-| File | Role |
-|------|------|
-| `fruitninja/grid_mover.py` | Maps cell names (A1-N4) to calibrated tool positions and interpolated joint angles |
-| `fruitninja/real_gui_points.py` | Contains `MoverNode` — sends timed joint trajectories to the robot controller |
-| `fruitninja/movement.py` | Low-level MoveIt motion helpers (used by legacy scripts) |
-| `fruitninja/planning_scene.py` | Publishes workcell collision objects to MoveIt |
-| `launch/` | ROS 2 launch files |
-| `urdf/ur3e_workcell.urdf.xacro` | Robot + workcell URDF description |
-
----
-
-## Topics, Services, and Actions
-
-| Interface | Type | Direction | Description |
-|-----------|------|-----------|-------------|
-| `/joint_states` | `sensor_msgs/JointState` | Subscribe | Live joint angles from the UR driver |
-| `/scaled_joint_trajectory_controller/follow_joint_trajectory` | `control_msgs/FollowJointTrajectory` (Action) | Client | Sends timed joint-space trajectories |
-| `/planning_scene` | `moveit_msgs/PlanningScene` | Publish | Collision objects for the workcell |
-| `/controller_manager/switch_controller` | `controller_manager_msgs/SwitchController` (Service) | Call | Activates the scaled trajectory controller |
-
----
-
-## Cut Motion Sequence
-
-Each cell in the cut queue triggers a three-step joint-space trajectory executed by `MoverNode`:
-
-```
-1. Approach   →  move_to(approach_degrees)
-               Shoulder lift is 11° above the grid pose.
-               The arm descends from the home position to above the target cell.
-
-2. Cut        →  move_to(grid_degrees)
-               Arm moves to the fixed calibrated pose for that cell.
-               The knife contacts the fruit.
-
-3. Recover    →  move_to(approach_degrees)
-               Arm lifts back to the approach height above the cell.
-```
-
-The next cell in the queue starts after recover completes. The GUI sends **timed joint trajectories** directly to the scaled controller. It does not use Cartesian position goals or inverse kinematics.
-
----
-
-## Grid Mapping (grid_mover.py)
-
-The cutting board is divided into a **14-column x 4-row** grid:
-
-```
-Columns:  A  B  C  D  E  F  G  H  I  J  K  L  M  N   (left to right, ~73 cm)
-Rows:     1  2  3  4                                    (far to near,  ~22 cm)
-```
-
-`grid_mover.py` contains a lookup table of calibrated joint angles for each of the 56 cells (14 x 4). Intermediate cells are computed by **bilinear interpolation** between the four corner poses.
-
-Each entry specifies:
-- `tool_pose`: Cartesian reference position of the cell (for camera-to-robot mapping)
-- `joint_angles_deg`: Six joint angles in degrees for the cut pose
-- `approach_offset_deg`: Shoulder lift offset (default +11°) for the approach phase
-
----
-
-## Configurable Parameters
-
-| Parameter | Default | Location | Description |
-|-----------|---------|----------|-------------|
-| Robot IP | `192.168.0.194` | Startup GUI IP field | UR3e controller IP address |
-| Approach offset | `11°` (shoulder lift) | `grid_mover.py` | Height above grid pose for approach/recover |
-| Trajectory timing | Per-waypoint duration | `MoverNode` | Time allocated to each motion phase |
-| Controller name | `scaled_joint_trajectory_controller` | Step 2 service call | Active joint trajectory controller |
-
----
-
-## Running the Movement Subsystem Independently
-
-You can test the movement subsystem without the camera or full GUI by running Steps 1–5 from the Startup GUI (driver → Fix Controller → MoveIt → Planning Scene → Main GUI), then manually clicking cells in the grid.
-
-To verify joint state feedback only:
+All six startup steps must be running before the GUI will move the robot.
+Use the Startup GUI (recommended) or the manual terminal commands below.
 
 ```bash
-# In a separate terminal after Step 1 is running
-ros2 topic echo /joint_states
+source /opt/ros/humble/setup.bash && source ~/ros2_ws/install/setup.bash
+ros2 run fruitninja startup_gui
 ```
 
-Expected output includes the six joint names and their current positions in radians:
+| Step | What it does | Ready when |
+|------|-------------|------------|
+| Step 1 — UR Driver | Connects to the UR3e via RTDE | Log: `"Robot connected to reverse interface. Ready to receive control commands."` |
+| Step 2 — Fix Controller | One-shot: activates `scaled_joint_trajectory_controller` | Completes automatically — run once after Step 1 is ready |
+| Step 3 — MoveIt | Starts motion planner + RViz | RViz window opens, robot model visible |
+| Step 4 — Planning Scene | Publishes workcell collision objects | Runs immediately |
+| Step 5 — Main GUI | Opens the operator GUI | GUI window appears |
+| Step 6 — Safety Node | Hand-detection interlock | Logs `"Safety node ready"` |
+
+> **Step 2 must run before Steps 3–5.** If `scaled_joint_trajectory_controller` is not active, trajectory commands are silently ignored and the robot will not move.
+
+---
+
+## Running the Main GUI Standalone
+
+If the rest of the stack is already up:
+
+```bash
+source /opt/ros/humble/setup.bash && source ~/ros2_ws/install/setup.bash
+ros2 run fruitninja real_gui_points --robot-ip 192.168.0.194
+```
+
+`--robot-ip` sets the UR Dashboard Server address used by the safety interlock. Defaults to `192.168.0.194`.
+
+---
+
+## GUI Layout
 
 ```
-header:
-  stamp: ...
-name: ['shoulder_pan_joint', 'shoulder_lift_joint', 'elbow_joint',
-       'wrist_1_joint', 'wrist_2_joint', 'wrist_3_joint']
-position: [-0.123, -1.571, 1.234, -1.234, -1.571, 0.0]
+┌─────────────────────────────────────────────────────────────────┐
+│  FRUITNINJA  UR3e operator console                              │
+├───────────────────────────────┬─────────────────────────────────┤
+│  Live Joint States            │  [▶ Start Camera ▼] [Source]   │
+│  Base (pan)    ±  0.00°       │  [✛ Define Grid] [✕ Clear Grid]│
+│  Shoulder      ±  0.00°       │  [✂ Cut Detected Fruit]        │
+│  Elbow         ±  0.00°       │                                 │
+│  Wrist 1       ±  0.00°       │  ┌─────────────────────────┐   │
+│  Wrist 2       ±  0.00°       │  │   Live Camera Feed      │   │
+│  Wrist 3       ±  0.00°       │  │   (grid overlay drawn   │   │
+│                               │  │    once grid locked)    │   │
+│  Grid — Toggle Cells          │  └─────────────────────────┘   │
+│  ┌──┬──┬──┬──┬──┬──┬──┐      │                                 │
+│  │A1│B1│C1│D1│E1│..│N1│  Row1│  Detection info                 │
+│  │A2│B2│C2│D2│E2│..│N2│  Row2│                                 │
+│  │A3│B3│C3│D3│E3│..│N3│  Row3│                                 │
+│  │A4│B4│C4│D4│E4│..│N4│  Row4│                                 │
+│  └──┴──┴──┴──┴──┴──┴──┘      │                                 │
+├───────────────────────────────┴─────────────────────────────────┤
+│  [▶ Move to Selected]  [⬡ Trace Grid]  [✕ Clear]               │
+│  [⚠ E-STOP  SPACE]     [↺ Reset (Home)]                        │
+├─────────────────────────────────────────────────────────────────┤
+│  🛡 Safety banner                                               │
+│  Status bar                                                     │
+│  Log output                                                     │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
-To verify the trajectory controller is active:
+---
+
+## Internal Classes
+
+| Class | Thread | Role |
+|-------|--------|------|
+| `JointStateNode` | Background spin | Subscribes `/joint_states`, updates angle display |
+| `MoverNode` | Per-move thread | Builds and sends timed joint trajectories to `scaled_joint_trajectory_controller` |
+| `CameraBridgeNode` | Background spin | Publishes `/camera/image_raw/compressed` + `/safety/zone`; subscribes `/safety/hand_detected` |
+| `CameraWorker` | Background thread | Captures raw frames from webcam or RealSense |
+| `UR3eDashboard` | Main thread | TCP connection to UR Dashboard Server (port 29999) for pause/resume |
+| `MainWindow` | Qt main thread | Renders UI, runs MediaPipe hand detection, drives cut sequences |
+
+---
+
+## Operating Modes
+
+### Manual Mode — fixed grid cells
+
+1. Click any cell(s) on the 14×4 grid. Selected cells highlight blue.
+2. Cells are sorted left-to-right (A→N) automatically.
+3. Press **▶ Move to Selected**.
+
+The robot runs the approach → cut → recover sequence for each cell in order.
+
+### Trace Grid
+
+Press **⬡ Trace Grid** to visit the four corners in order: `A1 → N1 → N4 → A4`.
+Useful for verifying calibration after setup.
+
+### Autonomous Mode — camera-detected fruit
+
+1. Press **▶ Start Camera** and select a source from the dropdown.
+2. Press **✛ Define Grid** and click four corners of the cutting board on the camera image (any order — auto-sorted to TL/TR/BR/BL).
+3. The 14×4 grid overlay appears on the feed. Detected red fruit is annotated.
+4. Press **✂ Cut Detected Fruit**.
+
+Each detected fruit gets a **first cut** at its centroid, then a **90° wrist-3 cross-cut** for a clean slice.
+
+---
+
+## Cut Motion Detail
+
+For each cell or detected fruit, `MoverNode` sends two trajectory points:
+
+```
+Point 0 (t = 0.5 s) — current joint state, zero velocity   [start hold]
+Point 1 (t = 0.5 + move_duration) — target joint state, zero velocity
+```
+
+`move_duration` is calculated from the largest joint delta divided by `10 °/s`, with a minimum of `4 s`.
+
+Per-joint tolerances applied to every goal:
+
+| Tolerance | Value |
+|-----------|-------|
+| Path tolerance | 8 ° |
+| Goal tolerance | 2 ° |
+| Goal time tolerance | 5 s |
+
+Home position (`↺ Reset`): `[0°, −90°, 0°, −90°, 0°, 0°]`
+
+Approach offset: shoulder lift `+11°` above the calibrated cut pose.
+
+---
+
+## Camera Sources
+
+| Dropdown option | Device opened |
+|----------------|--------------|
+| Webcam | `/dev/video0` |
+| RealSense D435i | `pyrealsense2` pipeline (640×480, 30 fps) |
+| Fisheye | `/dev/video2` |
+| Osmo DJI Pocket 3 | `/dev/video3` |
+
+`pyrealsense2` is optional — if not installed the RealSense option is hidden.
+
+---
+
+## Red Fruit Detection
+
+Detection runs every 2nd frame inside the locked grid polygon only.
+
+**HSV thresholds:**
+
+| Channel | Range 1 | Range 2 |
+|---------|---------|---------|
+| Hue | 0 – 8 | 172 – 180 |
+| Saturation | 170 – 255 | 170 – 255 |
+| Value | 90 – 255 | 90 – 255 |
+
+Additional filters: minimum contour area `400 px²`, solidity `≥ 0.70`, bounding box `≥ 12×12 px`.
+
+Each detection stores:
+- `origin` — grid cell the centroid lands in (e.g. `G2`)
+- `grid_xy` — fractional grid coordinates used for continuous interpolated targeting
+- `covered` — all cells touched by the bounding box
+- `area_px`, `shape_angle_deg` — contour metrics
+
+---
+
+## Safety Interlock
+
+The GUI runs a **local** MediaPipe Hands check (every 3rd frame) in addition to `safety_node`.
+
+**Trip condition:** palm centre inside the locked grid polygon, OR ≥ 5 hand landmarks inside AND ≥ 2 palm landmarks inside.
+
+**On detection:**
+1. Active trajectory goal cancelled immediately (`cancel_goal_async`)
+2. `pause` sent to UR Dashboard Server
+3. Safety banner turns red: `⚠ SAFETY: HAND IN ZONE — ROBOT PAUSED`
+4. New motion blocked until zone has been clear for **2 consecutive detection frames**
+
+**On zone clear:**
+- `play` sent to Dashboard Server
+- If a cut sequence was interrupted, it resumes automatically from the interrupted cell
+
+**Safety banner states:**
+
+| State | Banner colour | Text |
+|-------|--------------|------|
+| No grid defined | Grey | `🛡 Safety: standby — define grid to activate interlock` |
+| Grid locked, monitoring | Green | `🛡 Safety: active — monitoring cutting zone` |
+| Hand detected | Red | `⚠ SAFETY: HAND IN ZONE — ROBOT PAUSED` |
+| Zone clear, resuming | Green | `🛡 Safety: zone clear — resuming motion` |
+| MediaPipe not installed | Amber | `⚠ Safety: mediapipe not installed — interlock disabled` |
+
+---
+
+## E-STOP
+
+Press the red **⚠ E-STOP** button or **Spacebar** at any time.
+
+- Active trajectory goal cancelled via `cancel_goal_async()`
+- `stop` sent to UR Dashboard Server (stronger than `pause` — clears program state)
+- New movement blocked for **2 seconds** cooldown
+- Status bar shows `⚠ EMERGENCY STOP — wait 2 s before moving`
+
+After cooldown: press **↺ Reset (Home)** before resuming any cut sequence.
+
+---
+
+## ROS Topics Published / Subscribed
+
+| Topic | Type | Direction | Description |
+|-------|------|-----------|-------------|
+| `/joint_states` | `sensor_msgs/JointState` | Subscribe | Live joint angles |
+| `/scaled_joint_trajectory_controller/follow_joint_trajectory` | `control_msgs/FollowJointTrajectory` | Action client | Cut trajectories |
+| `/camera/image_raw/compressed` | `sensor_msgs/CompressedImage` | Publish | Camera frames → `safety_node` |
+| `/safety/zone` | `std_msgs/Float32MultiArray` | Publish | Locked grid polygon `[x0,y0,x1,y1,x2,y2,x3,y3]` |
+| `/safety/hand_detected` | `std_msgs/Bool` | Subscribe | Hand-in-zone events from `safety_node` |
+
+---
+
+## Troubleshooting
+
+**Robot doesn't move — no error shown**
+Run Step 2 (Fix Controller). If `scaled_joint_trajectory_controller` is not active, trajectory goals are silently dropped.
 
 ```bash
 ros2 control list_controllers
-# scaled_joint_trajectory_controller should show as [active]
+# scaled_joint_trajectory_controller should show [active]
 ```
 
----
+**`No live joint state yet` error on first move**
+`/joint_states` has not arrived. Confirm Step 1 (UR Driver) is connected and the robot is powered on. Check with:
+```bash
+ros2 topic hz /joint_states
+```
 
-## Known Limitations and Assumptions
+**Velocity limit error on move start**
+The trajectory header stamp was not set — this is fixed in the current code. Ensure the built package is sourced:
+```bash
+source ~/ros2_ws/install/setup.bash
+```
 
-- Joint poses are **pre-calibrated** for the specific workcell setup. If the cutting board or robot base is moved, recalibration is required by updating the lookup table in `grid_mover.py`.
-- Motion is in **joint space only**. Cartesian path planning is not used, so the tool follows the shortest joint-space path between waypoints rather than a straight Cartesian line.
-- The approach offset is a fixed scalar on the shoulder lift joint. For cells near the edges of the grid, this may result in a slightly different vertical clearance.
-- The system assumes the `scaled_joint_trajectory_controller` is activated via the Step 2 service call. If the controller is not switched, trajectory commands will be silently ignored.
-- No force/torque sensing. The robot has no feedback on whether the cut was successful.
+**`goal_time_tolerance` error after E-STOP**
+Wait the full 2-second cooldown before pressing Reset or Move. The cooldown prevents a second trajectory from being sent while the controller is still finishing the cancelled one.
+
+**Safety interlock fires immediately / false trigger**
+The palm-centre check requires the hand body to be inside the grid, not just fingertips. If it trips too easily, increase `tolerance_px` on `safety_node`:
+```bash
+ros2 run fruitninja safety_node --robot-ip 192.168.0.194 --ros-args -p tolerance_px:=20
+```
+
+**Camera feed shows black / no image**
+Check the selected source matches the connected device:
+```bash
+ls /dev/video*
+v4l2-ctl --list-devices
+```
+
+**`mediapipe not installed` banner**
+Install to the system Python (the same interpreter used by `ros2 run`):
+```bash
+/usr/bin/pip3 install mediapipe==0.10.5 "numpy<2" "opencv-python-headless>=4.5,<4.9"
+```
