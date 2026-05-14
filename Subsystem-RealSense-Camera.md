@@ -77,6 +77,28 @@ The Main GUI publishes the camera stream as `sensor_msgs/msg/CompressedImage`, n
 
 `safety_node.py` subscribes to that compressed topic. In `SafetyNode._on_image()`, it converts `msg.data` back into a NumPy byte array with `np.frombuffer(...)`, then reconstructs the OpenCV frame using `cv2.imdecode(..., cv2.IMREAD_COLOR)`. This keeps the ROS topic lighter while still giving MediaPipe a normal BGR image to process.
 
+### Current compression update
+
+The latest compression path also normalises the frame size before publishing. The camera starts as a raw OpenCV BGR image from RealSense or USB camera capture. Before it is published to ROS, `CameraBridgeNode.publish_frame()` checks the frame size and resizes it to `640 x 480` using `cv2.resize(..., interpolation=cv2.INTER_AREA)` if needed. This keeps the safety image size consistent no matter which camera source is selected.
+
+After resizing, the GUI compresses the frame with `SAFETY_JPEG_QUALITY = 60` and publishes it as `/camera/image_raw/compressed`. This topic is only the safety-node copy of the camera frame; the GUI still displays the normal live frame locally with its grid and detection overlays.
+
+In the current GUI code, compressed frames are sent every second frame after the 4-corner grid has been locked. This is because the safety interlock needs both the image and the `/safety/zone` polygon before hand-in-zone detection is meaningful.
+
+On the safety side, the default mode is topic mode (`--camera-index -1`). In that mode, `SafetyNode._on_compressed_image()` subscribes to `/camera/image_raw/compressed`, rebuilds the image with `cv2.imdecode(...)`, then passes it through the same `640 x 480` resize helper before MediaPipe runs. If the safety node is started with `--camera-index 0`, `1`, `2`, or `3`, it opens the camera directly instead of subscribing to the compressed topic, but it still resizes frames to the same safety size before detection.
+
+Note: older notes may refer to this decode callback as `_on_image()`. In the current code, the compressed-topic callback is named `_on_compressed_image()`.
+
+```text
+Raw camera frame
+  -> GUI receives BGR numpy frame
+  -> resize to 640 x 480 for safety publishing
+  -> JPEG encode at quality 60
+  -> publish /camera/image_raw/compressed
+  -> safety_node decodes JPEG back to BGR
+  -> MediaPipe hand detection runs on the safety-sized frame
+```
+
 ### Topics pulled by the safety node
 
 The standalone safety node (`fruitninja/safety_node.py`) subscribes to the GUI-published camera and zone topics:
