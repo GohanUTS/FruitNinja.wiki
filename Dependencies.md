@@ -60,7 +60,7 @@ This page lists all hardware and software requirements needed to run FruitNinja.
 | MoveIt 2 | `ros-humble-moveit` | APT |
 | UR ROS 2 Driver | `ros-humble-ur` | APT |
 
-### Python Libraries
+### Python Libraries   (ADD EXACT VERSION)
 
 | Library | Purpose | Install |
 |---------|---------|---------|
