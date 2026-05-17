@@ -25,6 +25,20 @@ The camera subsystem captures a live video feed from an Intel RealSense D435i (o
 | `fruitninja/real_gui_points.py` | Contains `CameraWorker` — frame capture, grid overlay, colour detection |
 | `OpenCV/colour_detection.py` | Standalone OpenCV HSV colour detection utility and grid overlay |
 
+## Python Libraries Used
+
+Camera capture (`pyrealsense2`, OpenCV `VideoCapture`), HSV detection
+(`cv2.inRange`), and the safety bridge (`std_msgs.Float32MultiArray`,
+`sensor_msgs.CompressedImage`) all live inside
+[`fruitninja/real_gui_points.py`](https://github.com/GohanUTS/FruitNinja/blob/main/fruitninja/real_gui_points.py).
+Imports — the camera-side bits highlighted near the bottom:
+
+![real_gui_points.py imports](images/imports_real_gui_points.png)
+
+The standalone OpenCV utility uses just OpenCV + NumPy:
+
+![colour_detection.py imports](images/imports_colour_detection.png)
+
 ---
 
 ## Inputs and Outputs
@@ -101,7 +115,14 @@ Raw camera frame
 
 ### Topics pulled by the safety node
 
-The standalone safety node (`fruitninja/safety_node.py`) subscribes to the GUI-published camera and zone topics:
+The standalone safety node (`fruitninja/safety_node.py`) subscribes to the GUI-published camera and zone topics. Its Python imports show the full set of libraries it depends on:
+
+![safety_node.py imports](images/imports_safety_node.png)
+
+Class skeleton and ROS parameters:
+
+![SafetyNode class skeleton](images/classes_safety_node.png)
+
 
 | Topic | Type | Callback | What the safety node does |
 |-------|------|----------|---------------------------|

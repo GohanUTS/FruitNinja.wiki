@@ -73,6 +73,19 @@ ros2 run fruitninja real_gui_points --robot-ip 192.168.0.194
 
 ---
 
+## Python Libraries Used
+
+The Main GUI pulls together ROS 2, MoveIt action types, OpenCV, MediaPipe, and PyQt5.
+Imports live at the top of [`fruitninja/real_gui_points.py`](https://github.com/GohanUTS/FruitNinja/blob/main/fruitninja/real_gui_points.py):
+
+![real_gui_points.py imports](images/imports_real_gui_points.png)
+
+The calibrated 14×4 grid is imported from `fruitninja/grid_mover.py`:
+
+![grid_mover.py imports](images/imports_grid_mover.png)
+
+---
+
 ## Internal Classes
 
 | Class | Thread | Role |
@@ -83,6 +96,10 @@ ros2 run fruitninja real_gui_points --robot-ip 192.168.0.194
 | `CameraWorker` | Background thread | Captures raw frames from webcam or RealSense |
 | `UR3eDashboard` | Main thread | TCP connection to UR Dashboard Server (port 29999) for pause/resume |
 | `MainWindow` | Qt main thread | Renders UI, runs MediaPipe hand detection, drives cut sequences |
+
+Class skeleton in source form:
+
+![Main GUI class skeleton](images/classes_real_gui_points.png)
 
 ---
 

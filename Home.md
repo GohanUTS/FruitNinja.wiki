@@ -121,6 +121,18 @@ An operator selects grid cells on a cutting board via a GUI, and the robot moves
 | `movement.py` | Low-level MoveIt motion helpers used by older GUI scripts |
 | `gui.py` | Legacy simulation GUI |
 
+### Repository Layout
+
+The full on-disk layout of where each subsystem's code lives:
+
+![FruitNinja package file map](images/package_filemap.png)
+
+### `ros2 run` Entry Points
+
+Each `ros2 run fruitninja <name>` resolves through `setup.py`:
+
+![setup.py entry points](images/setup_entrypoints.png)
+
 ---
 
 ## Grid Layout

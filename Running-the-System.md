@@ -46,6 +46,14 @@ Start each step **in order**, waiting for the current step to be ready before pr
 | Step 5 — Main GUI | `ros2 run fruitninja real_gui_points --robot-ip 192.168.0.194` | GUI window opens |
 | Step 6 — Safety Node | `ros2 run fruitninja safety_node --robot-ip 192.168.0.194` | Logs `"Safety node ready — waiting for zone definition and camera frames"`. Interlock activates after grid is locked in the GUI. |
 
+Each ROS executable above is registered as an `entry_point` in `setup.py`:
+
+![setup.py entry points](images/setup_entrypoints.png)
+
+The Step-4 `planning_scene` node uses the MoveIt + COLLADA mesh pipeline:
+
+![planning_scene.py imports](images/imports_planning_scene.png)
+
 > **Tip:** The robot IP defaults to `192.168.0.194`. To change it, edit the IP field in the Startup GUI and press **Apply** before starting Step 1.
 
 ---

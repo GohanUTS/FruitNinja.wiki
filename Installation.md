@@ -92,7 +92,12 @@ sudo apt install ros-humble-moveit ros-humble-ur
 ```bash
 sudo apt install python3-pyqt5 python3-opencv python3-numpy
 pip install pyrealsense2
+pip install mediapipe
 ```
+
+For reference, the full set of system + pip commands used in this project:
+
+![Python library install reference](images/install_python_libs.png)
 
 ### Step 4: Create a ROS 2 Workspace and Clone the Repository
 
@@ -131,6 +136,14 @@ echo "source ~/ros2_ws/install/setup.bash" >> ~/.bashrc
 ros2 pkg list | grep fruitninja
 # Expected output: fruitninja
 ```
+
+Once built, each `ros2 run fruitninja <name>` target is wired up in `setup.py`:
+
+![setup.py entry points](images/setup_entrypoints.png)
+
+Repository layout — handy for orienting yourself after the first build:
+
+![FruitNinja package file map](images/package_filemap.png)
 
 ---
 

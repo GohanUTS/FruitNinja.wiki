@@ -68,6 +68,11 @@ This page lists all hardware and software requirements needed to run FruitNinja.
 | OpenCV | Camera and colour detection | `apt install python3-opencv` |
 | NumPy | Numerical operations | `pip install numpy` |
 | pyrealsense2 | RealSense D435i SDK | `pip install pyrealsense2` (optional) |
+| MediaPipe | Hand detection (safety interlock) | `pip install mediapipe` |
+
+**Install reference** — exact commands used to set up the Python side:
+
+![Python library install reference](images/install_python_libs.png)
 
 ### Optional: AI Vision Pipeline
 

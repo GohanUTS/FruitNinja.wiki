@@ -26,6 +26,20 @@ The GUI and integration subsystem ties together the robot movement and camera su
 | `fruitninja/startup_gui.py` | Step-by-step launcher — starts each ROS process as an embedded `QProcess` with live log output |
 | `fruitninja/real_gui_points.py` | Main operator GUI — grid selection, camera feed, joint state display, cut execution |
 
+## Python Libraries Used
+
+The integration layer is almost entirely PyQt5 + the Python `subprocess` /
+`QProcess` machinery. Imports in
+[`fruitninja/startup_gui.py`](https://github.com/GohanUTS/FruitNinja/blob/main/fruitninja/startup_gui.py):
+
+![startup_gui.py imports](images/imports_startup_gui.png)
+
+The Main Operator GUI brings in ROS 2 action clients, MoveIt-adjacent message
+types, OpenCV, MediaPipe, and PyQt5 — full imports in
+[`fruitninja/real_gui_points.py`](https://github.com/GohanUTS/FruitNinja/blob/main/fruitninja/real_gui_points.py):
+
+![real_gui_points.py imports](images/imports_real_gui_points.png)
+
 ---
 
 ## Startup GUI (`startup_gui.py`)
@@ -75,6 +89,10 @@ The primary interface for the operator. Displays the 14 x 4 cutting grid, the li
 | `CameraBridgeNode` | ROS 2 node (thread) | Publishes `/camera/image_raw/compressed` and `/safety/zone`; subscribes to `/safety/hand_detected` from `safety_node` |
 | `CameraWorker` | Background thread | Captures frames from webcam/RealSense; emits raw BGR frames to the main thread |
 | `MainWindow` | QMainWindow | Renders the grid, camera panel, safety banner, and all operator controls; runs MediaPipe hand detection locally as a second safety layer |
+
+Class skeleton (source view):
+
+![Main GUI class skeleton](images/classes_real_gui_points.png)
 
 ### GUI Layout
 
