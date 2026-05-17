@@ -14,7 +14,7 @@ Added from today's `948d5b0` update:
 
 ## Purpose
 
-The camera subsystem captures a live video feed from an Intel RealSense D435i (or a standard webcam), overlays a perspective-corrected 14 x 4 grid on the image, detects red fruit within the grid, and maps detected fruit positions to robot grid cell names for autonomous cutting.
+The camera subsystem grabs frames from the RealSense D435i (or any USB camera), warps a 14 × 4 grid onto the image so it matches the cutting board, finds red fruit inside that grid, and converts the pixel positions into the grid cell names the robot already knows how to move to.
 
 ---
 
@@ -278,7 +278,7 @@ RealSense / USB camera
 | `SafetyNode.__init__()` in `fruitninja/safety_node.py` | `/safety/hand_detected` | `std_msgs/msg/Bool` | Creates the hand-detection publisher. |
 | `SafetyNode._on_image()` / `SafetyNode._clear_zone()` in `fruitninja/safety_node.py` | `/safety/hand_detected` | `std_msgs/msg/Bool` | Publishes `true` when a hand is inside the zone and `false` when clear. |
 
-The key point is that the Main GUI is the camera publisher. The RealSense itself does not directly publish ROS images in this project; `real_gui_points.py` captures the camera frame first, then republishes the frame and grid zone for `safety_node`.
+The thing to remember is: the Main GUI owns the camera, not a dedicated ROS camera driver. The RealSense doesn't publish ROS images on its own here — `real_gui_points.py` reads each frame, displays it, then republishes a JPEG copy plus the grid zone so `safety_node` can do its thing.
 
 ---
 
@@ -325,7 +325,7 @@ Because red wraps around the HSV hue wheel, two ranges are combined:
 | Saturation (S) | 170 – 255 | 170 – 255 |
 | Value (V) | 90 – 255 | 90 – 255 |
 
-The high saturation floor (≥ 170) is intentional — it rejects skin, wood, and walls, which cluster around S 30–130 in HSV. Only deeply saturated reds (ripe fruit) pass the gate.
+The high saturation floor (≥ 170) is on purpose. Skin, wood, and the lab walls all sit somewhere around S 30–130, so anything that low gets thrown out before contours even run — only properly saturated reds (ripe fruit) make it through.
 
 ```python
 mask1 = cv2.inRange(hsv, (0,   170, 90), (8,   255, 255))

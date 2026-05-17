@@ -15,7 +15,11 @@ Added from today's `948d5b0` update:
 
 ## Purpose
 
-The GUI and integration subsystem ties together the robot movement and camera subsystems into a cohesive operator interface. It consists of two PyQt5 applications: the **Startup GUI** (`startup_gui.py`), which manages the ROS 2 process lifecycle, and the **Main Operator GUI** (`real_gui_points.py`), which provides grid cell selection, camera display, and cut execution controls.
+The GUI layer is what stitches the movement and camera halves of FruitNinja together for the operator. It's two PyQt5 apps: **Startup GUI** (`startup_gui.py`) handles the ROS 2 process lifecycle, and the **Main Operator GUI** (`real_gui_points.py`) is where the operator actually picks cells, watches the camera, and triggers cuts.
+
+Here's the Main GUI running against MoveIt + RViz on the real robot — live joint states on the left, the 14 × 4 grid in the middle, and the camera feed with a detected tomato on the right:
+
+![Main Operator GUI running on the real UR3e, mid-cut](images/main_gui_running.jpg)
 
 ---
 

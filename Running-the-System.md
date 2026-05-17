@@ -20,20 +20,22 @@ ros2 run fruitninja safety_node --robot-ip 192.168.0.194
 
 ---
 
-This page describes how to start FruitNinja on the real robot or in the URSim simulator.
+This page covers how to launch FruitNinja on the real robot and on URSim.
 
 ---
 
 ## Recommended: Startup GUI
 
-The Startup GUI manages all ROS 2 processes in a single tabbed window with live log output. It is the recommended way to run the system.
+The Startup GUI is the easiest way to launch the system — every ROS 2 process runs as a `QProcess` inside one window, with a live log tab per step. Below is what it looks like running alongside RViz on the lab laptop:
+
+![FruitNinja Startup Launcher running alongside RViz on the lab laptop](images/running_startup_gui.jpg)
 
 ```bash
 source /opt/ros/humble/setup.bash && source ~/ros2_ws/install/setup.bash
 ros2 run fruitninja startup_gui
 ```
 
-Start each step **in order**, waiting for the current step to be ready before pressing the next.
+Run each step **in order**, and wait for the current step to be ready before pressing the next.
 
 ### Real Robot Launch Sequence
 

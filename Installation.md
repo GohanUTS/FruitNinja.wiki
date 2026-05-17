@@ -18,23 +18,31 @@ pip install mediapipe
 
 ---
 
-This page covers both hardware setup and software installation from scratch.
+This page walks through both the hardware build and the software install from a clean Ubuntu 22.04 machine.
 
 ---
 
 ## Hardware Setup
 
+The assembled cell looks like this — UR3e on the trolley, cutting board with tile inserts, dividers underneath for offcuts, and acrylic guards on either side:
+
+![FruitNinja workcell — front view](images/setup_workcell_front.jpg)
+
 ### 1. Mount the End-Effector
 
-Attach the knife end-effector to the UR3e tool flange. Ensure it is torqued to spec and the blade is secured before powering the arm.
+Bolt the 3D-printed cutter mount onto the UR3e tool flange and snug the M-screw on the wrist 3 collar. Make sure the blade is locked into the mount and the arm is powered off while you do this.
+
+![UR3e end-effector with cutter mount](images/setup_end_effector.jpg)
 
 ### 2. Position the Cutting Board
 
-Place the cutting board within the robot's reach envelope, centred in front of the arm base. The workcell assumes a 73 cm (width) x 22 cm (depth) working surface.
+Slide the cutting board into the trolley frame, centred in front of the arm base, so the working surface is roughly 73 cm wide by 22 cm deep. The tile inserts should sit flush — if they're proud, the wrist 3 won't sweep cleanly across the board.
 
 ### 3. Mount the RealSense Camera
 
-Position the Intel RealSense D435i above the cutting board with a clear top-down or angled view of the full grid area. Connect it to the laptop via USB 3.0.
+Put the Intel RealSense D435i on a tripod next to the trolley, framed so it sees all four corners of the cutting board. Plug it into the laptop using a USB 3.0 cable (USB 2 cables work, but the SDK will refuse the 30 FPS stream).
+
+![Intel RealSense D435i mounted on tripod, aimed at the cutting cell](images/setup_realsense_mount.jpg)
 
 ### 4. Network
 
