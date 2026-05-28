@@ -1,10 +1,17 @@
 # Troubleshooting
 
+## Update — 28 May 2026
+
+Changes since the `948d5b0` update:
+
+- If motion fails with `No action server at /scaled_joint_trajectory_controller/follow_joint_trajectory`, confirm the UR Driver (Step 1) is fully connected and the UR pendant External Control program is running.  There is no longer a separate Fix Controller step — if needed, activate the controller manually (see below).
+- Grid is now **6 × 4 (A–F)**; cell names in error messages and logs will reflect A–F columns.
+
 ## Update — 13 May 2026
 
-Added from today's `948d5b0` update:
+Added from the `948d5b0` update:
 
-- If motion fails with `No action server at /scaled_joint_trajectory_controller/follow_joint_trajectory`, run `Step 2 — Fix Controller` after `Step 1 — UR Driver` is fully connected, then try the move again.
+- If motion fails with `No action server at /scaled_joint_trajectory_controller/follow_joint_trajectory`, the UR driver may not be fully connected yet.  Check Step 1 and ensure the pendant is in Remote Control mode with External Control running.
 - If the safety interlock does nothing, confirm `Step 5 — Main GUI` and `Step 6 — Safety Node` are both running, then lock the camera grid. Check:
   ```bash
   ros2 topic echo /safety/zone --once
@@ -47,7 +54,7 @@ This page covers common problems and how to fix them.
 
 **Symptom:** The arm does not move when Execute Cut is pressed; no error appears.
 
-**Fix:** Run Step 5 (Fix Controller) in the Startup GUI, or manually:
+**Fix:** Confirm the UR Driver (Step 1) is connected and the UR pendant External Control program is running.  If the controller is still not active, activate it manually:
 
 ```bash
 ros2 service call /controller_manager/switch_controller \
@@ -219,7 +226,7 @@ source install/setup.bash
 A: Yes. Modify the HSV thresholds in `colour_detection.py` to match the target colour. Refer to an HSV colour chart to find appropriate hue, saturation, and value ranges for your fruit.
 
 **Q: Can I add more rows or columns to the grid?**
-A: The grid dimensions (14 columns, 4 rows) are hardcoded in `grid_mover.py` and the camera overlay. Changing the grid size requires updating both files and recalibrating all joint poses.
+A: The grid dimensions (6 columns, 4 rows) are hardcoded in `grid_mover.py` and the camera overlay. Changing the grid size requires updating both files and recalibrating all joint poses.
 
 **Q: The robot moved to a wrong position. How do I recalibrate a cell?**
 A: Manually jog the robot to the correct position using the teach pendant, record the joint angles (in degrees), and update the corresponding entry in `grid_mover.py`.

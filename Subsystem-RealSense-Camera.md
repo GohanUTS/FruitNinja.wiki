@@ -1,5 +1,13 @@
 # Subsystem: RealSense Camera
 
+## Update — 28 May 2026
+
+Changes since the `948d5b0` update:
+
+- Grid is now **6 × 4 (A–F)**; camera overlay, cell detection, and all grid references updated accordingly.
+- Startup sequence reduced to 4 steps — no separate Fix Controller or Safety Node step.  The safety node auto-starts with the Main GUI.
+- `grid_mover` `grid_uv_to_rotvec_rad` added as a new export used by the camera cut path.
+
 ## Update — 13 May 2026
 
 Added from today's `948d5b0` update:
@@ -14,7 +22,7 @@ Added from today's `948d5b0` update:
 
 ## Purpose
 
-The camera subsystem grabs frames from the RealSense D435i (or any USB camera), warps a 14 × 4 grid onto the image so it matches the cutting board, finds red fruit inside that grid, and converts the pixel positions into the grid cell names the robot already knows how to move to.
+The camera subsystem grabs frames from the RealSense D435i (or any USB camera), warps a 6 × 4 grid onto the image so it matches the cutting board, finds red fruit inside that grid, and converts the pixel positions into the grid cell names the robot already knows how to move to.
 
 ---
 
@@ -216,11 +224,9 @@ Then run the Startup GUI rows in order:
 | Step | Process | Command run by `startup_gui.py` | Why it is needed |
 |------|---------|----------------------------------|------------------|
 | Step 1 | UR Driver | `ros2 launch ur_robot_driver ur_control.launch.py ur_type:=ur3e robot_ip:=ROBOT_IP launch_rviz:=false` | Connects ROS 2 to the physical/sim UR3e and starts `/joint_states`. |
-| Step 2 | Fix Controller | `ros2 service call /controller_manager/switch_controller ...` | Activates `scaled_joint_trajectory_controller`, which the Main GUI uses for motion. |
-| Step 3 | MoveIt | `ros2 launch ur_moveit_config ur_moveit.launch.py ...` | Starts planning and RViz using the FruitNinja URDF/workcell. |
-| Step 4 | Planning Scene | `ros2 run fruitninja planning_scene` | Publishes the table/workcell collision objects. |
-| Step 5 | Main GUI | `ros2 run fruitninja real_gui_points --robot-ip ROBOT_IP` | Opens the operator GUI, owns the camera feed, detects fruit, and publishes the camera/safety topics. |
-| Step 6 | Safety Node | `ros2 run fruitninja safety_node --robot-ip ROBOT_IP` | Subscribes to the GUI camera/zone topics and publishes hand-detection safety status. |
+| Step 2 | MoveIt | `ros2 launch ur_moveit_config ur_moveit.launch.py ...` | Starts planning and RViz using the FruitNinja URDF/workcell. |
+| Step 3 | Planning Scene | `ros2 run fruitninja planning_scene` | Publishes the table/workcell collision objects. |
+| Step 4 | Main GUI | `ros2 run fruitninja real_gui_points --robot-ip ROBOT_IP` | Opens the operator GUI, owns the camera feed, detects fruit, publishes the camera/safety topics. The safety node auto-starts alongside via `fruitninja.launch.py`. |
 
 After Step 5 opens:
 
@@ -307,7 +313,7 @@ The GUI supports four camera sources selectable from a dropdown:
    > The system auto-sorts the corners, so exact click order is not critical.
 
 3. A **14 x 4 bilinear perspective grid** is drawn on the live feed, warping the grid to match the camera angle.
-4. Cell boundaries are computed by bilinear interpolation across the four defined corners.
+4. Cell boundaries are computed by bilinear (or Coons-patch) interpolation across the four defined corners.
 
 ---
 
@@ -384,7 +390,7 @@ EOF
 | HSV upper red (range 1) | `(8, 255, 255)` | Upper bound for first red hue range |
 | HSV lower red (range 2) | `(172, 170, 90)` | Lower bound for second red hue range |
 | HSV upper red (range 2) | `(180, 255, 255)` | Upper bound for second red hue range |
-| Grid columns | 14 | Number of columns (A-N) |
+| Grid columns | 6 | Number of columns (A-F) |
 | Grid rows | 4 | Number of rows (1-4) |
 | Camera index (webcam) | 0 | OpenCV device index |
 | Frame rate | 30 FPS | RealSense pipeline frame rate |

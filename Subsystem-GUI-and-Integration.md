@@ -1,12 +1,22 @@
 # Subsystem: GUI and Integration
 
+## Update — 28 May 2026
+
+Changes since the `948d5b0` update:
+
+- Startup GUI simplified to **4 steps**: UR Driver (Step 1), MoveIt (Step 2), Planning Scene (Step 3), Main GUI (Step 4).  The separate Fix Controller step and Safety Node step have been removed — the safety node now auto-starts via `fruitninja.launch.py`.
+- New **home_screen.py**: an animated branded splash screen that launches `startup_gui` on click.  Run with `ros2 run fruitninja home_screen`.
+- New **robot_camera_viewer.py**: a live joint visualiser showing a camera feed with joint-angle overlay, animated joint-angle bars, and a two-pane FK skeleton diagram.  Run with `ros2 run fruitninja robot_camera_viewer`.
+- New **theme.py**: shared Qt stylesheet constants (colours, radii, button styles) imported by all operator GUIs so the look stays consistent.
+- Startup processes now use `trigger_signal` to auto-advance steps based on log output (e.g. UR driver "Ready" line).
+- Grid is now **6 × 4 (A–F)**; GUI grid buttons and cell references updated.
+
 ## Update — 13 May 2026
 
-Added from today's `948d5b0` update:
+Added from the `948d5b0` update:
 
-- Startup GUI order changed so controller switching is `Step 2`, MoveIt is `Step 3`, Planning Scene is `Step 4`, Main GUI is `Step 5`, and Safety Node is `Step 6`.
-- Startup processes now launch in their own process groups via `setsid`, so Stop/Stop All can terminate ROS launch children instead of only stopping the wrapper shell.
-- The Main GUI now bridges safety topics: it publishes `/camera/image_raw/compressed`, publishes or clears `/safety/zone`, and listens to `/safety/hand_detected`.
+- Startup processes launch in their own process groups via `setsid`, so Stop/Stop All can terminate ROS launch children instead of only stopping the wrapper shell.
+- The Main GUI bridges safety topics: it publishes `/camera/image_raw/compressed`, publishes or clears `/safety/zone`, and listens to `/safety/hand_detected`.
 - Camera frames are published to `/camera/image_raw/compressed` from all camera sources as soon as the camera starts (no longer gated on the grid being defined), so `safety_node` warms up immediately and activates the moment the zone is published.
 - When the safety interlock fires, the GUI cancels the active trajectory, pauses the UR Dashboard, blocks new motion, and can resume the interrupted sequence after the zone has been clear for two frames.
 - `Cut Detected Fruit` now uses the fruit centroid target and runs a two-pass cut: normal cut plus a wrist-rotated cross-cut.
@@ -15,9 +25,11 @@ Added from today's `948d5b0` update:
 
 ## Purpose
 
-The GUI layer is what stitches the movement and camera halves of FruitNinja together for the operator. It's two PyQt5 apps: **Startup GUI** (`startup_gui.py`) handles the ROS 2 process lifecycle, and the **Main Operator GUI** (`real_gui_points.py`) is where the operator actually picks cells, watches the camera, and triggers cuts.
+The GUI layer is what stitches the movement and camera halves of FruitNinja together for the operator. It's two main PyQt5 apps: **Startup GUI** (`startup_gui.py`) handles the ROS 2 process lifecycle, and the **Main Operator GUI** (`real_gui_points.py`) is where the operator actually picks cells, watches the camera, and triggers cuts.
 
-Here's the Main GUI running against MoveIt + RViz on the real robot — live joint states on the left, the 14 × 4 grid in the middle, and the camera feed with a detected tomato on the right:
+An optional **home screen** (`home_screen.py`) provides a branded splash entry point, and a standalone **robot camera viewer** (`robot_camera_viewer.py`) lets you inspect live joint state and camera feed separately.
+
+Here's the Main GUI running against MoveIt + RViz on the real robot — live joint states on the left, the 6 × 4 grid in the middle, and the camera feed with a detected tomato on the right:
 
 ![Main Operator GUI running on the real UR3e, mid-cut](images/main_gui_running.jpg)
 
@@ -27,8 +39,11 @@ Here's the Main GUI running against MoveIt + RViz on the real robot — live joi
 
 | File | Role |
 |------|------|
+| `fruitninja/home_screen.py` | Animated branded splash — click START to launch `startup_gui` |
 | `fruitninja/startup_gui.py` | Step-by-step launcher — starts each ROS process as an embedded `QProcess` with live log output |
 | `fruitninja/real_gui_points.py` | Main operator GUI — grid selection, camera feed, joint state display, cut execution |
+| `fruitninja/robot_camera_viewer.py` | Live joint visualiser with camera feed, animated bars, and FK skeleton |
+| `fruitninja/theme.py` | Shared Qt stylesheet constants used by all operator GUIs |
 
 ## Python Libraries Used
 
@@ -46,6 +61,21 @@ types, OpenCV, MediaPipe, and PyQt5 — full imports in
 
 ---
 
+## Home Screen (`home_screen.py`)
+
+### Purpose
+
+An animated branded splash screen. Drifting fruit silhouettes, a 3-D FruitNinja logo, and a single pulsing **START** button. Clicking START launches `startup_gui` as a subprocess and closes the splash.
+
+### How to Run
+
+```bash
+source /opt/ros/humble/setup.bash && source ~/ros2_ws/install/setup.bash
+ros2 run fruitninja home_screen
+```
+
+---
+
 ## Startup GUI (`startup_gui.py`)
 
 ### Purpose
@@ -54,7 +84,8 @@ Manages the lifecycle of all ROS 2 processes in a single window. Each step runs 
 
 ### Key Features
 
-- **Ordered step buttons** (Step 0-5): each button is enabled only after the previous step is confirmed ready.
+- **Ordered step buttons** (Step 1–4): each button is enabled only after the previous step is confirmed ready.
+- **Auto-trigger**: some steps fire automatically once a specific log line appears (e.g. UR driver "Ready" message).
 - **Live log tabs**: output from each process is displayed in a tab named after the step.
 - **IP configuration**: editable robot IP field with an **Apply** button.
 - **Sim/Real toggle**: **Switch to Sim** button changes the robot IP to `192.168.56.101` and prepends a URSim Docker step.
@@ -80,7 +111,7 @@ ros2 run fruitninja startup_gui
 
 ### Purpose
 
-The primary interface for the operator. Displays the 14 x 4 cutting grid, the live camera feed, live joint state readout, and controls for queuing and executing cuts.
+The primary interface for the operator. Displays the 6 x 4 cutting grid, the live camera feed, live joint state readout, and controls for queuing and executing cuts.
 
 ### Internal Architecture
 
@@ -105,7 +136,7 @@ Class skeleton (source view):
 │  FruitNinja Operator Interface                          │
 ├──────────────────────────┬──────────────────────────────┤
 │                          │  [Start Camera ▼] [Source]   │
-│   14 x 4 Cutting Grid    │  [Define Grid] [Clear Grid]  │
+│   6 x 4 Cutting Grid     │  [Define Grid] [Clear Grid]  │
 │   (clickable cells)      │  [Cut Detected Fruit]        │
 │                          │                              │
 │  Joint States:           │   Live Camera Feed           │
@@ -126,7 +157,7 @@ Class skeleton (source view):
 ### Operator Workflow
 
 **Manual (Operator-Guided) Mode:**
-1. Click individual grid cells on the 14 x 4 grid to queue them (cells highlight when selected).
+1. Click individual grid cells on the 6 x 4 grid to queue them (cells highlight when selected).
 2. Press **▶ Move to Selected** to begin the cut sequence. The robot visits each queued cell left-to-right.
 
 **Autonomous (Camera-Driven) Mode:**
@@ -153,14 +184,13 @@ The GUI subsystem coordinates the following interfaces:
 | `/camera/image_raw/compressed` (publish) | `CameraBridgeNode` | Forward camera frames to `safety_node` |
 | `/safety/zone` (publish) | `CameraBridgeNode` | Publish locked grid polygon `[x0,y0,x1,y1,x2,y2,x3,y3]` to `safety_node` |
 | `/safety/hand_detected` (subscribe) | `CameraBridgeNode` | Receive hand-in-zone events from `safety_node` |
-| `/controller_manager/switch_controller` (service, Step 2) | Startup GUI | Activate scaled controller |
 | `/planning_scene` (published by `planning_scene.py`) | MoveIt | Collision avoidance in RViz |
 
 ---
 
 ## Running the GUI Independently
 
-The Main Operator GUI can be started independently (outside the Startup GUI) once Steps 1–4 are running:
+The Main Operator GUI can be started independently (outside the Startup GUI) once Steps 1–3 are running:
 
 ```bash
 ros2 run fruitninja real_gui_points --robot-ip 192.168.0.194
@@ -170,6 +200,12 @@ The Startup GUI can also be run without a robot to inspect the log output of eac
 
 ```bash
 ros2 run fruitninja startup_gui
+```
+
+The robot camera viewer can be started independently at any time:
+
+```bash
+ros2 run fruitninja robot_camera_viewer
 ```
 
 ---

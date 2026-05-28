@@ -4,9 +4,22 @@ Operator guide for running the FruitNinja UR3e cutting cell using the main GUI.
 
 ---
 
+## Update — 28 May 2026
+
+Changes since the `948d5b0` update:
+
+- Grid reduced to **6 × 4 (A–F)**; all cell references updated.
+- Startup sequence is now **4 steps** — the separate Fix Controller step has been removed.  The Main GUI handles its own trajectory controller.
+- `grid_mover.py` now uses `FollowJointTrajectory` directly (no MoveGroup) with faster defaults: min move duration **2 s** (was 4 s), max joint speed **30 °/s** (was 10 °/s).
+- `grid_mover.py` adds per-robot calibration profiles (`robot1`–`robot4`) stored in `~/.fruitninja/calibrations/`.  A Coons-patch surface interpolation is used when extra row/column anchor cells are captured during calibration.
+- `trace_corners` now visits `A1 → F1 → F4 → A4` (was `A1 → N1 → N4 → A4`).
+- `_nearest_equivalent_target` wraps joint targets to the shortest path from the current position, avoiding unnecessary full-rotation moves.
+
+---
+
 ## Prerequisites
 
-All six startup steps must be running before the GUI will move the robot.
+All four startup steps must be running before the GUI will move the robot.
 Use the Startup GUI (recommended) or the manual terminal commands below.
 
 ```bash
@@ -16,14 +29,10 @@ ros2 run fruitninja startup_gui
 
 | Step | What it does | Ready when |
 |------|-------------|------------|
-| Step 1 — UR Driver | Connects to the UR3e via RTDE | Log: `"Robot connected to reverse interface. Ready to receive control commands."` |
-| Step 2 — Fix Controller | One-shot: activates `scaled_joint_trajectory_controller` | Completes automatically — run once after Step 1 is ready |
-| Step 3 — MoveIt | Starts motion planner + RViz | RViz window opens, robot model visible |
-| Step 4 — Planning Scene | Publishes workcell collision objects | Runs immediately |
-| Step 5 — Main GUI | Opens the operator GUI | GUI window appears |
-| Step 6 — Safety Node | Hand-detection interlock | Logs `"Safety node ready"` |
-
-> **Step 2 must run before Steps 3–5.** If `scaled_joint_trajectory_controller` is not active, trajectory commands are silently ignored and the robot will not move.
+| Step 1 — UR Driver | Connects to the UR3e via RTDE | Log: `"Robot connected to reverse interface. Ready to receive control commands."` Then press **Play** on the UR pendant. |
+| Step 2 — MoveIt | Starts motion planner + RViz | RViz window opens, robot model visible |
+| Step 3 — Planning Scene | Publishes workcell collision objects | Runs immediately |
+| Step 4 — Main GUI | Opens the operator GUI; safety node auto-starts | GUI window appears |
 
 ---
 
@@ -55,12 +64,12 @@ ros2 run fruitninja real_gui_points --robot-ip 192.168.0.194
 │  Wrist 3       ±  0.00°       │  │   (grid overlay drawn   │   │
 │                               │  │    once grid locked)    │   │
 │  Grid — Toggle Cells          │  └─────────────────────────┘   │
-│  ┌──┬──┬──┬──┬──┬──┬──┐      │                                 │
-│  │A1│B1│C1│D1│E1│..│N1│  Row1│  Detection info                 │
-│  │A2│B2│C2│D2│E2│..│N2│  Row2│                                 │
-│  │A3│B3│C3│D3│E3│..│N3│  Row3│                                 │
-│  │A4│B4│C4│D4│E4│..│N4│  Row4│                                 │
-│  └──┴──┴──┴──┴──┴──┴──┘      │                                 │
+│  ┌──┬──┬──┬──┬──┬──┐         │                                 │
+│  │A1│B1│C1│D1│E1│F1│  Row 1  │  Detection info                 │
+│  │A2│B2│C2│D2│E2│F2│  Row 2  │                                 │
+│  │A3│B3│C3│D3│E3│F3│  Row 3  │                                 │
+│  │A4│B4│C4│D4│E4│F4│  Row 4  │                                 │
+│  └──┴──┴──┴──┴──┴──┘         │                                 │
 ├───────────────────────────────┴─────────────────────────────────┤
 │  [▶ Move to Selected]  [⬡ Trace Grid]  [✕ Clear]               │
 │  [⚠ E-STOP  SPACE]     [↺ Reset (Home)]                        │
@@ -80,7 +89,7 @@ Imports live at the top of [`fruitninja/real_gui_points.py`](https://github.com/
 
 ![real_gui_points.py imports](images/imports_real_gui_points.png)
 
-The calibrated 14×4 grid is imported from `fruitninja/grid_mover.py`:
+The calibrated 6×4 grid is imported from `fruitninja/grid_mover.py`:
 
 ![grid_mover.py imports](images/imports_grid_mover.png)
 
@@ -107,22 +116,22 @@ Class skeleton in source form:
 
 ### Manual Mode — fixed grid cells
 
-1. Click any cell(s) on the 14×4 grid. Selected cells highlight blue.
-2. Cells are sorted left-to-right (A→N) automatically.
+1. Click any cell(s) on the 6×4 grid. Selected cells highlight blue.
+2. Cells are sorted left-to-right (A→F) automatically.
 3. Press **▶ Move to Selected**.
 
 The robot runs the approach → cut → recover sequence for each cell in order.
 
 ### Trace Grid
 
-Press **⬡ Trace Grid** to visit the four corners in order: `A1 → N1 → N4 → A4`.
+Press **⬡ Trace Grid** to visit the four corners in order: `A1 → F1 → F4 → A4`.
 Useful for verifying calibration after setup.
 
 ### Autonomous Mode — camera-detected fruit
 
 1. Press **▶ Start Camera** and select a source from the dropdown.
 2. Press **✛ Define Grid** and click four corners of the cutting board on the camera image (any order — auto-sorted to TL/TR/BR/BL).
-3. The 14×4 grid overlay appears on the feed. Detected red fruit is annotated.
+3. The 6×4 grid overlay appears on the feed. Detected red fruit is annotated.
 4. Press **✂ Cut Detected Fruit**.
 
 Each detected fruit gets a **first cut** at its centroid, then a **90° wrist-3 cross-cut** for a clean slice.
@@ -138,7 +147,9 @@ Point 0 (t = 0.5 s) — current joint state, zero velocity   [start hold]
 Point 1 (t = 0.5 + move_duration) — target joint state, zero velocity
 ```
 
-`move_duration` is calculated from the largest joint delta divided by `10 °/s`, with a minimum of `4 s`.
+`move_duration` is calculated from the largest joint delta divided by `30 °/s`, with a minimum of `2 s`.
+
+Joint targets are wrapped to the shortest equivalent angle from the current position via `_nearest_equivalent_target`, avoiding unnecessary full-rotation moves.
 
 Per-joint tolerances applied to every goal:
 
@@ -151,6 +162,19 @@ Per-joint tolerances applied to every goal:
 Home position (`↺ Reset`): `[0°, −90°, 0°, −90°, 0°, 0°]`
 
 Approach offset: shoulder lift `+11°` above the calibrated cut pose.
+
+---
+
+## Grid Calibration
+
+`grid_mover.py` supports **per-robot calibration profiles** saved to `~/.fruitninja/calibrations/`.
+
+- Four named profiles are supported: `robot1`, `robot2`, `robot3`, `robot4`.
+- The active profile is tracked in `~/.fruitninja/active_profile.txt`.
+- Each profile stores the four corner joint angles (A1, F1, F4, A4) plus any optional extra row/column anchor cells.
+- Use the **Calibration** panel in `real_gui_points.py` (or `grid_calibrator.py`) to capture and save a profile.
+
+When extra cells (e.g. B1, C1, A2, A3) are captured, the interpolation switches from a pure 4-corner bilinear surface to a **Coons-patch** surface that exactly honours those anchors.  This removes the joint-space curvature error in middle cells.
 
 ---
 
@@ -182,7 +206,7 @@ Detection runs every 2nd frame inside the locked grid polygon only.
 Additional filters: minimum contour area `400 px²`, solidity `≥ 0.70`, bounding box `≥ 12×12 px`.
 
 Each detection stores:
-- `origin` — grid cell the centroid lands in (e.g. `G2`)
+- `origin` — grid cell the centroid lands in (e.g. `C2`)
 - `grid_xy` — fractional grid coordinates used for continuous interpolated targeting
 - `covered` — all cells touched by the bounding box
 - `area_px`, `shape_angle_deg` — contour metrics
@@ -245,11 +269,20 @@ After cooldown: press **↺ Reset (Home)** before resuming any cut sequence.
 ## Troubleshooting
 
 **Robot doesn't move — no error shown**
-Run Step 2 (Fix Controller). If `scaled_joint_trajectory_controller` is not active, trajectory goals are silently dropped.
+Check that the UR driver (Step 1) is connected and the pendant External Control program is running.
 
 ```bash
 ros2 control list_controllers
 # scaled_joint_trajectory_controller should show [active]
+```
+
+If not active, activate it manually:
+```bash
+ros2 service call /controller_manager/switch_controller \
+  controller_manager_msgs/srv/SwitchController \
+  "{activate_controllers: ['scaled_joint_trajectory_controller'], \
+    deactivate_controllers: ['joint_trajectory_controller'], \
+    strictness: 1, activate_asap: true, timeout: {sec: 5, nanosec: 0}}"
 ```
 
 **`No live joint state yet` error on first move**

@@ -1,5 +1,13 @@
 # Dependencies
 
+## Update — 28 May 2026
+
+Changes since the `948d5b0` update:
+
+- New ROS entry points: `home_screen` and `robot_camera_viewer` (no new pip dependencies).
+- `grid_mover.py` now uses `control_msgs/FollowJointTrajectory` directly instead of `moveit_msgs/MoveGroup`; `moveit_msgs` is still needed by `real_gui_points.py` for optional IK/FK service calls.
+- Startup reduced to **4 steps** — no new packages required.
+
 ## Update — 13 May 2026
 
 Added from today's `948d5b0` update:
